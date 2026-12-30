@@ -1,132 +1,417 @@
+/* Usina de Automação 3D — economia, loja, controles e save.
+   Gameplay: andar pela fábrica, pegar peças, vender no balcão,
+   comprar evoluções que automatizam tudo (esteira, robôs, caminhão…). */
 'use strict';
-const $=id=>document.getElementById(id);
-const GERADORES=[
- {id:'rele',nome:'Relé',icone:'🔌',custo:10,prod:0.2,desc:'O começo de tudo. Clica sozinho, quase.'},
- {id:'sensor',nome:'Sensor fotoelétrico',icone:'👁️',custo:100,prod:1,desc:'Enxerga a peça e conta pra todo mundo.'},
- {id:'contator',nome:'Contator',icone:'🧲',custo:600,prod:6,desc:'Liga motor grande sem suar.'},
- {id:'inversor',nome:'Inversor de frequência',icone:'🎛️',custo:3000,prod:30,desc:'Velocidade sob controle, rampa suave.'},
- {id:'plc',nome:'PLC S7-1200',icone:'🧠',custo:15000,prod:150,desc:'O cérebro da máquina. TIA Portal nele!'},
- {id:'ihm',nome:'IHM WinCC Unified',icone:'🖥️',custo:80000,prod:800,desc:'Tela bonita, operador feliz.'},
- {id:'servo',nome:'Servo motor',icone:'🎯',custo:400000,prod:4000,desc:'Precisão de décimo de milímetro.'},
- {id:'robo',nome:'Robô industrial',icone:'🦾',custo:2500000,prod:25000,desc:'Soldando 24h sem café.'},
- {id:'esteira',nome:'Esteira inteligente',icone:'🛤️',custo:15000000,prod:150000,desc:'Sabe onde cada peça está.'},
- {id:'linha',nome:'Linha de montagem',icone:'🏗️',custo:100000000,prod:1000000,desc:'Um caminhão atrás do outro.'},
- {id:'scania',nome:'Fábrica Scania',icone:'🚛',custo:800000000,prod:8000000,desc:'A planta inteira trabalhando pra você.'},
- {id:'ia',nome:'IA de manutenção preditiva',icone:'🤖',custo:6000000000,prod:60000000,desc:'Prevê a falha antes dela existir.'},
- {id:'autonoma',nome:'Fábrica autônoma',icone:'🌌',custo:50000000000,prod:500000000,desc:'Lights-out: produz no escuro, sozinha.'},
-];
-const UPGRADES=[
- {id:'chave',nome:'Chave de fenda boa',icone:'🪛',custo:200,tipo:'clique',mult:2,desc:'Clique x2'},
- {id:'multimetro',nome:'Multímetro Fluke',icone:'📟',custo:5000,tipo:'clique',mult:2,desc:'Clique x2'},
- {id:'tia',nome:'TIA Portal V20',icone:'💻',custo:50000,tipo:'tudo',mult:2,desc:'Produção total x2'},
- {id:'profinet',nome:'Rede Profinet',icone:'🌐',custo:1000000,tipo:'tudo',mult:2,desc:'Produção total x2'},
- {id:'wincc',nome:'WinCC Unified',icone:'📱',custo:20000000,tipo:'clique',mult:3,desc:'Clique x3'},
- {id:'gemeo',nome:'Gêmeo digital',icone:'👯',custo:500000000,tipo:'tudo',mult:2,desc:'Produção total x2'},
- {id:'clique-auto',nome:'Clique vira automação',icone:'⚡',custo:2000000000,tipo:'clique-taxa',mult:0.05,desc:'Clique ganha +5% da produção/s'},
-];
-const CONQUISTAS=[
- {id:'c1',nome:'Primeiro clique',icone:'👆',teste:e=>e.cliques>=1},
- {id:'c2',nome:'100 cliques',icone:'💪',teste:e=>e.cliques>=100},
- {id:'c3',nome:'Primeiro gerador',icone:'⚙️',teste:e=>totalGeradores()>=1},
- {id:'c4',nome:'10 geradores',icone:'🏭',teste:e=>totalGeradores()>=10},
- {id:'c5',nome:'50 geradores',icone:'🌆',teste:e=>totalGeradores()>=50},
- {id:'c6',nome:'1.000 ⚡ produzidos',icone:'⚡',teste:e=>e.totalProduzido>=1e3},
- {id:'c7',nome:'1 milhão de ⚡',icone:'🔥',teste:e=>e.totalProduzido>=1e6},
- {id:'c8',nome:'1 bilhão de ⚡',icone:'🌌',teste:e=>e.totalProduzido>=1e9},
- {id:'c9',nome:'Primeiro PLC',icone:'🧠',teste:e=>(e.geradores.plc||0)>=1},
- {id:'c10',nome:'Nova planta inaugurada',icone:'🌱',teste:e=>e.prestigios>=1},
-];
-function padrao(){return{energia:0,totalProduzido:0,cliques:0,geradores:{},upgrades:{},conquistas:{},chips:0,prestigios:0,som:true,ultimo:Date.now(),inicio:Date.now()};}
-let E=padrao();
-try{const s=localStorage.getItem('usina-automacao-v1');if(s)E=Object.assign(padrao(),JSON.parse(s));}catch(e){}
-function salvar(){E.ultimo=Date.now();try{localStorage.setItem('usina-automacao-v1',JSON.stringify(E));}catch(e){}}
-function fmt(n){if(n<1000)return Math.floor(n).toString();const u=['mil','mi','bi','tri','quat','quin','sext'];let i=-1;while(n>=1000&&i<u.length-1){n/=1000;i++;}return n.toFixed(n>=100?0:n>=10?1:2).replace('.',',')+' '+u[i];}
-function totalGeradores(){return Object.values(E.geradores).reduce((a,b)=>a+b,0);}
-function multTudo(){let m=1+ E.chips*0.1;UPGRADES.forEach(u=>{if(u.tipo==='tudo'&&E.upgrades[u.id])m*=u.mult;});return m;}
-function taxa(){let t=0;GERADORES.forEach(g=>t+=(E.geradores[g.id]||0)*g.prod);return t*multTudo();}
-function porClique(){let c=1;UPGRADES.forEach(u=>{if(u.tipo==='clique'&&E.upgrades[u.id])c*=u.mult;if(u.tipo==='clique-taxa'&&E.upgrades[u.id])c+=taxa()*u.mult;});return c*(1+E.chips*0.1);}
-function custoGerador(g){return Math.ceil(g.custo*Math.pow(1.15,E.geradores[g.id]||0));}
-function chipsGanhos(){return Math.max(0,Math.floor(Math.sqrt(E.totalProduzido/1e6))-E.chips);}
-let audio=null;
-function bip(f){if(!E.som)return;try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=f||880;g.gain.setValueAtTime(.08,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.15);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.15);}catch(e){}}
-function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(el._t);el._t=setTimeout(()=>el.hidden=true,3500);}
-function modal(titulo,texto){$('modal-titulo').textContent=titulo;$('modal-texto').textContent=texto;$('modal').hidden=false;}
-$('modal-ok').onclick=()=>$('modal').hidden=true;
 
-function render(){
- if(window.Cena3D)Cena3D.sincronizar(E.geradores,taxa());
- $('energia').textContent='⚡ '+fmt(E.energia);
- $('taxa').textContent=fmt(taxa())+' /s · clique +'+fmt(porClique());
- $('prestigio-info').textContent=E.chips?('🌱 '+E.chips+' chips de planta (+'+Math.round(E.chips*10)+'% produção)'):'';
- // geradores
- $('lista-geradores').innerHTML=GERADORES.map(g=>{
-   const n=E.geradores[g.id]||0,c=custoGerador(g);
-   const visivel=n>0||E.totalProduzido>=g.custo*0.3||E.energia>=c*0.5;
-   if(!visivel)return '<div class="item"><div class="icone">❓</div><div class="info"><div class="nome">???</div><div class="desc">Produza mais pra revelar</div></div></div>';
-   return `<div class="item"><div class="icone">${g.icone}</div><div class="info"><div class="nome">${g.nome} <span class="nivel">${n?'Nv '+n:''}</span></div><div class="desc">${g.desc}<br>+${fmt(g.prod*multTudo())} ⚡/s cada${n?' · total '+fmt(n*g.prod*multTudo())+'/s':''}</div></div><button class="comprar" data-gerador="${g.id}" ${E.energia<c?'disabled':''}>⚡ ${fmt(c)}</button></div>`;
- }).join('');
- document.querySelectorAll('[data-gerador]').forEach(b=>b.onclick=()=>comprarGerador(b.dataset.gerador));
- // upgrades
- $('lista-upgrades').innerHTML=UPGRADES.map(u=>{
-   const tem=E.upgrades[u.id];
-   return `<div class="item"><div class="icone">${u.icone}</div><div class="info"><div class="nome">${u.nome}</div><div class="desc">${u.desc}</div></div>${tem?'<span class="nivel">✓ ativo</span>':`<button class="comprar" data-upgrade="${u.id}" ${E.energia<u.custo?'disabled':''}>⚡ ${fmt(u.custo)}</button>`}</div>`;
- }).join('');
- document.querySelectorAll('[data-upgrade]').forEach(b=>b.onclick=()=>comprarUpgrade(b.dataset.upgrade));
- // conquistas
- $('lista-conquistas').innerHTML=CONQUISTAS.map(c=>`<div class="item conquista ${E.conquistas[c.id]?'feita':''}"><div class="icone">${c.icone}</div><div class="info"><div class="nome">${c.nome}</div><div class="desc">${E.conquistas[c.id]?'Conquistada ✓':'Ainda não'}</div></div></div>`).join('');
- // stats
- const horas=((Date.now()-E.inicio)/3600000);
- $('stats').innerHTML=`<div class="card"><h3>📊 Sua planta</h3>
- <p>⚡ Total produzido: <b>${fmt(E.totalProduzido)}</b><br>
- 👆 Cliques: <b>${fmt(E.cliques)}</b><br>
- ⚙️ Geradores: <b>${totalGeradores()}</b><br>
- 🏭 Produção: <b>${fmt(taxa())} ⚡/s</b><br>
- 🌱 Plantas inauguradas: <b>${E.prestigios}</b> · chips: <b>${E.chips}</b><br>
- ⏱️ Tempo de planta: <b>${horas<1?Math.round(horas*60)+' min':horas.toFixed(1).replace('.',',')+' h'}</b></p></div>`;
- const cg=chipsGanhos();
- $('prestigio-texto').textContent=cg>0?`Resetar a planta agora rende ${cg} chip(s) (+${cg*10}% de produção pra sempre). Geradores e upgrades resetam.`:'Produza 1 milhão de ⚡ no total pra inaugurar uma nova planta e ganhar chips (+10% cada, pra sempre).';
- $('btn-prestigio').disabled=cg<=0;
- $('btn-som').textContent=E.som?'🔊 Som: ligado':'🔇 Som: desligado';
+const $ = id => document.getElementById(id);
+const SAVE_KEY = 'usina-automacao-v3';
+
+const EVOLUCOES = [
+  { id: 'mochila', nome: 'Mochila maior', icone: '🎒', custo: 40, crescimento: 2.1, max: 10,
+    desc: n => `Carrega ${capacidade(n)} peças de uma vez (agora ${capacidade(n - 1 < 0 ? 0 : n - 1)}).` },
+  { id: 'botas', nome: 'Botas rápidas', icone: '🥾', custo: 35, crescimento: 2.0, max: 8,
+    desc: () => 'Anda 18% mais rápido pela fábrica.' },
+  { id: 'ferramentas', nome: 'Ferramentas boas', icone: '🔧', custo: 60, crescimento: 2.3, max: 12,
+    desc: () => 'Cada peça vale 60% mais na venda.' },
+  { id: 'esteira', nome: 'Esteira transportadora', icone: '🎢', custo: 150, crescimento: 2.4, max: 10,
+    desc: () => 'Liga a esteira: caixas andam sozinhas da Estação 1 até a venda.' },
+  { id: 'roboColetor', nome: 'Robô coletor', icone: '🤖', custo: 400, crescimento: 2.6, max: 10,
+    desc: n => n <= 3 ? 'Um robô pega peças e vende sozinho, sem parar.' : 'Robôs coletores 13% mais rápidos.' },
+  { id: 'soldador', nome: 'Robô soldador', icone: '🦾', custo: 900, crescimento: 2.6, max: 10,
+    desc: () => 'Soldando sem parar: renda automática e peças nascem mais rápido.' },
+  { id: 'estacao2', nome: 'Segunda estação', icone: '🏭', custo: 1500, crescimento: 3.0, max: 1,
+    desc: () => 'Abre a Estação 2 do outro lado da fábrica: o dobro de peças no chão.' },
+  { id: 'caminhao', nome: 'Caminhão de entregas', icone: '🚚', custo: 4000, crescimento: 2.7, max: 8,
+    desc: () => 'Entrega um lote de 10 peças a cada viagem pela estrada.' },
+  { id: 'plc', nome: 'PLC coordenando tudo', icone: '🧠', custo: 10000, crescimento: 2.8, max: 8,
+    desc: () => 'O cérebro da fábrica: toda automação rende 50% mais.' },
+  { id: 'scania', nome: 'Fábrica Scania', icone: '🏢', custo: 30000, crescimento: 3.0, max: 6,
+    desc: () => 'A planta inteira trabalhando: renda automática pesada.' }
+];
+
+function capacidade(nivelMochila) {
+  return 3 + 3 * (nivelMochila || 0);
 }
-function checarConquistas(){CONQUISTAS.forEach(c=>{if(!E.conquistas[c.id]&&c.teste(E)){E.conquistas[c.id]=true;toast('🏆 Conquista: '+c.nome);bip(1320);}});}
-function comprarGerador(id){const g=GERADORES.find(x=>x.id===id),c=custoGerador(g);if(E.energia<c)return;E.energia-=c;E.geradores[id]=(E.geradores[id]||0)+1;bip(660);checarConquistas();render();salvar();}
-function comprarUpgrade(id){const u=UPGRADES.find(x=>x.id===id);if(E.energia<u.custo||E.upgrades[id])return;E.energia-=u.custo;E.upgrades[id]=true;bip(990);toast('🚀 '+u.nome+' ativo!');render();salvar();}
-$('rele').addEventListener('pointerdown',ev=>{
- const critico=Math.random()<0.05;
- const ganho=porClique()*(critico?10:1);
- E.energia+=ganho;E.totalProduzido+=ganho;E.cliques++;
- if(window.Cena3D)Cena3D.clique(critico);
- if(navigator.vibrate)navigator.vibrate(critico?60:15);
- bip(critico?1560:880);
- const f=document.createElement('div');f.className='flutuante'+(critico?' critico':'');
- f.textContent=(critico?'💥 CRÍTICO +':'+')+fmt(ganho)+' ⚡';
- const r=$('painel').getBoundingClientRect();
- f.style.left=(ev.clientX-r.left-30+Math.random()*40-20)+'px';f.style.top=(ev.clientY-r.top-10)+'px';
- $('painel').appendChild(f);setTimeout(()=>f.remove(),1000);
- checarConquistas();render();
+
+let E = estadoNovo();
+function estadoNovo() {
+  return {
+    grana: 0, carregando: 0,
+    niveis: {}, totalGanho: 0, totalPecas: 0, totalCompras: 0,
+    som: true, tutorial: 0, ultimo: Date.now()
+  };
+}
+function nivel(id) { return E.niveis[id] || 0; }
+function valorPeca() { return 5 * Math.pow(1.6, nivel('ferramentas')); }
+function multAutomacao() { return 1 + 0.5 * nivel('plc'); }
+
+/* Renda automática teórica por segundo (pra HUD e offline).
+   No jogo aberto, esteira/robô/caminhão pagam na entrega visual;
+   soldador e Scania pagam no tick passivo. */
+function producaoPorSegundo() {
+  const v = valorPeca() * multAutomacao();
+  let total = 0;
+  if (nivel('esteira') > 0) total += v / Math.max(0.8, 4.2 - 0.38 * nivel('esteira'));
+  if (nivel('roboColetor') > 0) {
+    const robosVisiveis = Math.min(nivel('roboColetor'), 3);
+    const velocidade = 1 + 0.13 * Math.max(0, nivel('roboColetor') - 3);
+    total += robosVisiveis * v * velocidade / 7.5; // ciclo médio pegar→vender
+  }
+  if (nivel('caminhao') > 0) total += 10 * v / Math.max(7, 21 / (1 + 0.08 * nivel('caminhao')));
+  total += rendaPassivaPorSegundo();
+  return total;
+}
+function rendaPassivaPorSegundo() {
+  return (nivel('soldador') * 2.2 + nivel('scania') * 28) * multAutomacao();
+}
+
+function formatar(n) {
+  n = Math.floor(n);
+  if (n < 1000) return String(n);
+  const unidades = ['mil', 'mi', 'bi', 'tri', 'qua'];
+  let i = -1;
+  while (n >= 1000 && i < unidades.length - 1) { n /= 1000; i++; }
+  return (n >= 100 ? Math.round(n) : n.toFixed(1).replace('.', ',')) + ' ' + unidades[i];
+}
+function granaTxt(n) { return 'R$ ' + formatar(n); }
+
+/* ---------- save ---------- */
+function salvar() {
+  E.ultimo = Date.now();
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(E)); } catch (e) { /* sem espaço: segue o jogo */ }
+}
+function carregar() {
+  try {
+    const cru = localStorage.getItem(SAVE_KEY);
+    if (!cru) return;
+    const salvo = JSON.parse(cru);
+    if (salvo && typeof salvo === 'object') E = Object.assign(estadoNovo(), salvo);
+    if (!E.niveis || typeof E.niveis !== 'object') E.niveis = {};
+    E.carregando = Math.min(E.carregando || 0, capacidade(nivel('mochila')));
+  } catch (e) { E = estadoNovo(); }
+}
+
+/* ---------- som e vibração ---------- */
+let audioCtx = null, ultimoSom = 0;
+function som(freq, duracao, tipo) {
+  if (!E.som) return;
+  const agora = performance.now();
+  if (agora - ultimoSom < 70) return;
+  ultimoSom = agora;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const ganho = audioCtx.createGain();
+    osc.type = tipo || 'sine';
+    osc.frequency.value = freq;
+    ganho.gain.setValueAtTime(0.12, audioCtx.currentTime);
+    ganho.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duracao);
+    osc.connect(ganho).connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duracao);
+  } catch (e) { /* sem áudio, sem problema */ }
+}
+function vibrar(ms) { if (navigator.vibrate) navigator.vibrate(ms); }
+
+/* ---------- HUD ---------- */
+function atualizarHUD() {
+  $('hud-grana').textContent = '💰 ' + granaTxt(E.grana);
+  const cap = capacidade(nivel('mochila'));
+  const hudCarregando = $('hud-carregando');
+  hudCarregando.textContent = '🎒 ' + E.carregando + '/' + cap;
+  hudCarregando.classList.toggle('cheio', E.carregando >= cap);
+  $('hud-producao').textContent = '🏭 ' + granaTxt(producaoPorSegundo() * 60) + '/min';
+  $('loja-grana').textContent = '💰 ' + granaTxt(E.grana);
+  const podeComprarAlgo = EVOLUCOES.some(ev => nivel(ev.id) < ev.max && E.grana >= custoDe(ev));
+  $('btn-loja').classList.toggle('tem-compra', podeComprarAlgo);
+  if (!$('loja').hidden) atualizarBotoesLoja();
+}
+function flutuante(texto, pequeno) {
+  const el = document.createElement('div');
+  el.className = 'flutuante' + (pequeno ? ' pequeno' : '');
+  el.textContent = texto;
+  el.style.left = (44 + Math.random() * 12) + '%';
+  el.style.top = (30 + Math.random() * 10) + '%';
+  $('flutuantes').appendChild(el);
+  setTimeout(() => el.remove(), 1200);
+}
+let toastTimer = null;
+function toast(texto) {
+  const el = $('toast');
+  el.textContent = texto;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 3200);
+}
+function modal(titulo, texto) {
+  $('modal-titulo').textContent = titulo;
+  $('modal-texto').textContent = texto;
+  $('modal').hidden = false;
+}
+$('modal-ok').addEventListener('click', () => { $('modal').hidden = true; });
+
+/* ---------- tutorial ---------- */
+const TUTORIAL = [
+  '🚶 Ande até uma peça dourada → pegue → venda no balcão verde',
+  '🎒 Pegou! Agora leve até o balcão verde de VENDA',
+  '💰 Vendeu! Junte grana e abra 🛠️ Evoluções pra automatizar a fábrica',
+  ''
+];
+function avancarTutorial(etapa) {
+  if (E.tutorial >= etapa) return;
+  E.tutorial = etapa;
+  mostrarTutorial();
+  salvar();
+}
+function mostrarTutorial() {
+  const texto = TUTORIAL[Math.min(E.tutorial, TUTORIAL.length - 1)];
+  $('tutorial').hidden = !texto;
+  if (texto) $('tutorial-texto').textContent = texto;
+}
+$('tutorial-fechar').addEventListener('click', () => avancarTutorial(TUTORIAL.length - 1));
+
+/* ---------- hooks chamados pela cena 3D ---------- */
+let avisoMochilaCheia = 0;
+const hooks = {
+  tentarPegar() {
+    if (E.carregando >= capacidade(nivel('mochila'))) {
+      const agora = Date.now();
+      if (agora - avisoMochilaCheia > 2500) {
+        avisoMochilaCheia = agora;
+        toast('🎒 Mochila cheia! Leve as peças pro balcão de VENDA');
+        som(220, 0.15, 'square');
+      }
+      return -1;
+    }
+    E.carregando++;
+    som(660 + E.carregando * 60, 0.1);
+    vibrar(18);
+    avancarTutorial(1);
+    atualizarHUD();
+    salvar();
+    return E.carregando;
+  },
+  venderCarregadas() {
+    if (E.carregando <= 0) return { qtd: 0, total: 0 };
+    const qtd = E.carregando;
+    const total = qtd * valorPeca();
+    E.carregando = 0;
+    E.grana += total;
+    E.totalGanho += total;
+    E.totalPecas += qtd;
+    flutuante('+' + granaTxt(total));
+    som(880, 0.14); setTimeout(() => som(1320, 0.18), 90);
+    vibrar(45);
+    avancarTutorial(2);
+    atualizarHUD();
+    salvar();
+    return { qtd, total };
+  },
+  vendaAutomatica(origem) {
+    const pecas = origem === 'caminhao' ? 10 : 1;
+    const total = pecas * valorPeca() * multAutomacao();
+    E.grana += total;
+    E.totalGanho += total;
+    E.totalPecas += pecas;
+    if (origem === 'caminhao') flutuante('🚚 +' + granaTxt(total), true);
+    atualizarHUD();
+    return total;
+  }
+};
+
+/* ---------- loja de evoluções ---------- */
+function custoDe(ev) {
+  return Math.ceil(ev.custo * Math.pow(ev.crescimento, nivel(ev.id)));
+}
+const botoesLoja = {};
+function montarLoja() {
+  const lista = $('lista-evolucoes');
+  lista.innerHTML = '';
+  EVOLUCOES.forEach(ev => {
+    const item = document.createElement('div');
+    item.className = 'item';
+    item.innerHTML =
+      '<div class="icone">' + ev.icone + '</div>' +
+      '<div class="info"><div class="nome">' + ev.nome +
+      ' <span class="nivel" data-nivel></span></div>' +
+      '<div class="desc" data-desc></div></div>';
+    const btn = document.createElement('button');
+    btn.className = 'comprar';
+    btn.addEventListener('click', () => comprar(ev));
+    item.appendChild(btn);
+    lista.appendChild(item);
+    botoesLoja[ev.id] = {
+      btn,
+      nivelEl: item.querySelector('[data-nivel]'),
+      descEl: item.querySelector('[data-desc]')
+    };
+  });
+  atualizarBotoesLoja();
+}
+function atualizarBotoesLoja() {
+  EVOLUCOES.forEach(ev => {
+    const ref = botoesLoja[ev.id];
+    if (!ref) return;
+    const n = nivel(ev.id);
+    ref.nivelEl.textContent = n > 0 ? 'Nv ' + n : '';
+    ref.descEl.textContent = ev.desc(n + 1);
+    if (n >= ev.max) {
+      ref.btn.textContent = '✅ MÁXIMO';
+      ref.btn.disabled = true;
+      ref.btn.classList.add('maximo');
+    } else {
+      const custo = custoDe(ev);
+      ref.btn.textContent = 'Comprar\n' + granaTxt(custo);
+      ref.btn.disabled = E.grana < custo;
+      ref.btn.classList.remove('maximo');
+    }
+  });
+}
+function comprar(ev) {
+  const custo = custoDe(ev);
+  if (nivel(ev.id) >= ev.max || E.grana < custo) return;
+  E.grana -= custo;
+  E.niveis[ev.id] = nivel(ev.id) + 1;
+  E.totalCompras++;
+  som(523, 0.12); setTimeout(() => som(784, 0.12), 90); setTimeout(() => som(1046, 0.2), 180);
+  vibrar(60);
+  toast(ev.icone + ' ' + ev.nome + ' nível ' + E.niveis[ev.id] + '! Olha lá na fábrica 👀');
+  avancarTutorial(3);
+  if (window.Cena3D) Cena3D.sincronizar(E.niveis, E.carregando);
+  atualizarHUD();
+  atualizarBotoesLoja();
+  salvar();
+}
+$('btn-loja').addEventListener('click', () => {
+  $('loja').hidden = false;
+  atualizarBotoesLoja();
+  atualizarHUD();
 });
-document.querySelectorAll('#abas button').forEach(b=>b.onclick=()=>{
- document.querySelectorAll('#abas button').forEach(x=>x.classList.toggle('ativa',x===b));
- document.querySelectorAll('.aba').forEach(a=>a.classList.toggle('ativa',a.id==='aba-'+b.dataset.aba));
- render();
+$('loja-fechar').addEventListener('click', () => { $('loja').hidden = true; });
+$('loja').addEventListener('click', e => { if (e.target === $('loja')) $('loja').hidden = true; });
+$('btn-som').addEventListener('click', () => {
+  E.som = !E.som;
+  $('btn-som').textContent = E.som ? '🔊 Som: ligado' : '🔇 Som: desligado';
+  salvar();
 });
-$('btn-som').onclick=()=>{E.som=!E.som;render();salvar();};
-$('btn-reset').onclick=()=>{if(confirm('Resetar TUDO mesmo? Planta, chips e conquistas somem.')){localStorage.removeItem('usina-automacao-v1');E=padrao();render();salvar();toast('Planta demolida. Começando do relé.');}};
-$('btn-prestigio').onclick=()=>{const cg=chipsGanhos();if(cg<=0)return;if(!confirm('Inaugurar nova planta? Você ganha '+cg+' chip(s) e reseta geradores/upgrades.'))return;
- const chips=E.chips+cg,prest=E.prestigios+1,conq=E.conquistas,som=E.som,total=E.totalProduzido,inicio=E.inicio;
- E=padrao();E.chips=chips;E.prestigios=prest;E.conquistas=conq;E.som=som;E.totalProduzido=total;E.inicio=inicio;
- checarConquistas();render();salvar();modal('🌱 Nova planta inaugurada!','+'+cg+' chip(s). Produção permanente +'+(chips*10)+'%. Bora automatizar de novo, mais rápido!');};
-// offline
-(function(){const seg=Math.min(8*3600,(Date.now()-E.ultimo)/1000);const ganho=taxa()*seg;
- if(seg>120&&ganho>=1){E.energia+=ganho;E.totalProduzido+=ganho;
-  setTimeout(()=>modal('🏭 Enquanto você estava fora...','Sua fábrica produziu ⚡ '+fmt(ganho)+' sozinha. Automação é isso!'),400);}})();
-// loop
-let ultimoTick=Date.now();
-setInterval(()=>{const agora=Date.now(),dt=(agora-ultimoTick)/1000;ultimoTick=agora;
- const ganho=taxa()*dt;if(ganho>0){E.energia+=ganho;E.totalProduzido+=ganho;}
- render();},250);
-setInterval(salvar,5000);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)salvar();});
-window.addEventListener('beforeunload',salvar);
-render();salvar();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+$('btn-reset').addEventListener('click', () => {
+  if (!confirm('Recomeçar do zero? Você perde grana, evoluções e automações.')) return;
+  const somLigado = E.som;
+  E = estadoNovo();
+  E.som = somLigado;
+  if (window.Cena3D) Cena3D.sincronizar(E.niveis, 0);
+  mostrarTutorial();
+  atualizarHUD();
+  atualizarBotoesLoja();
+  salvar();
+  toast('🏭 Fábrica nova, do zero. Bora pegar peça!');
+});
+
+/* ---------- controles: joystick + teclado ---------- */
+const teclas = {};
+let joyVetor = { x: 0, z: 0 };
+function aplicarMovimento() {
+  let x = joyVetor.x, z = joyVetor.z;
+  if (teclas['a'] || teclas['arrowleft']) x -= 1;
+  if (teclas['d'] || teclas['arrowright']) x += 1;
+  if (teclas['w'] || teclas['arrowup']) z -= 1;
+  if (teclas['s'] || teclas['arrowdown']) z += 1;
+  const mag = Math.sqrt(x * x + z * z);
+  if (mag > 1) { x /= mag; z /= mag; }
+  if (window.Cena3D) Cena3D.definirMovimento(x, z);
+}
+window.addEventListener('keydown', e => {
+  teclas[e.key.toLowerCase()] = true;
+  if (e.key.startsWith('Arrow')) e.preventDefault();
+  aplicarMovimento();
+});
+window.addEventListener('keyup', e => {
+  teclas[e.key.toLowerCase()] = false;
+  aplicarMovimento();
+});
+
+(function joystick() {
+  const base = $('joystick-base');
+  const bolinha = $('joystick-bolinha');
+  let ponteiroAtivo = null;
+  function mover(e) {
+    const rect = base.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    let dx = e.clientX - cx;
+    let dy = e.clientY - cy;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    const max = rect.width / 2 - 8;
+    if (dist > max) { dx = dx / dist * max; dy = dy / dist * max; }
+    bolinha.style.transform = 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px))';
+    joyVetor = { x: dx / max, z: dy / max };
+    aplicarMovimento();
+  }
+  function soltar() {
+    ponteiroAtivo = null;
+    bolinha.style.transform = 'translate(-50%, -50%)';
+    joyVetor = { x: 0, z: 0 };
+    aplicarMovimento();
+  }
+  base.addEventListener('pointerdown', e => {
+    ponteiroAtivo = e.pointerId;
+    base.setPointerCapture(e.pointerId);
+    mover(e);
+    e.preventDefault();
+  });
+  base.addEventListener('pointermove', e => {
+    if (e.pointerId === ponteiroAtivo) mover(e);
+  });
+  base.addEventListener('pointerup', soltar);
+  base.addEventListener('pointercancel', soltar);
+})();
+
+/* ---------- produção passiva, offline e início ---------- */
+setInterval(() => {
+  const renda = rendaPassivaPorSegundo();
+  if (renda > 0) {
+    E.grana += renda;
+    E.totalGanho += renda;
+    atualizarHUD();
+  }
+}, 1000);
+setInterval(salvar, 5000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) salvar(); });
+window.addEventListener('beforeunload', salvar);
+
+carregar();
+montarLoja();
+mostrarTutorial();
+$('btn-som').textContent = E.som ? '🔊 Som: ligado' : '🔇 Som: desligado';
+atualizarHUD();
+
+const ok3d = window.Cena3D && Cena3D.iniciar($('cena3d'), hooks);
+if (ok3d) {
+  Cena3D.sincronizar(E.niveis, E.carregando);
+  aplicarMovimento();
+} else {
+  $('fallback').hidden = false;
+  $('joystick').style.display = 'none';
+}
+
+// produção enquanto estava fora (cap 8h)
+(function offline() {
+  const producao = producaoPorSegundo();
+  if (producao <= 0 || !E.ultimo) return;
+  const segundosFora = Math.min((Date.now() - E.ultimo) / 1000, 8 * 3600);
+  if (segundosFora < 120) return;
+  const ganho = producao * segundosFora;
+  E.grana += ganho;
+  E.totalGanho += ganho;
+  const horas = Math.floor(segundosFora / 3600);
+  const minutos = Math.floor((segundosFora % 3600) / 60);
+  modal('🏭 A fábrica trabalhou sozinha!',
+    'Enquanto você estava fora (' + (horas ? horas + 'h ' : '') + minutos + 'min), ' +
+    'suas automações venderam ' + granaTxt(ganho) + ' em peças.');
+  atualizarHUD();
+  salvar();
+})();
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => { /* offline opcional */ });
+}

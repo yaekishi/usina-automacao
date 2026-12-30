@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Usina de Automação</title>
+<title>Usina de Automação 3D</title>
 <meta name="theme-color" content="#0b0714">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="image.png">
@@ -12,51 +12,54 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-  <h1>🏭 Usina de <span>Automação</span></h1>
-  <div id="hud">
-    <div id="energia">⚡ 0</div>
-    <div id="taxa">0 /s · clique +1</div>
-    <div id="prestigio-info"></div>
+<div id="jogo">
+  <div id="cena3d"></div>
+
+  <header id="hud">
+    <div class="hud-item" id="hud-grana">💰 R$ 0</div>
+    <div class="hud-item" id="hud-carregando">🎒 0/3</div>
+    <div class="hud-item" id="hud-producao">🏭 R$ 0/min</div>
+  </header>
+
+  <div id="tutorial">
+    <span id="tutorial-texto">🚶 Ande até uma peça dourada → pegue → venda no balcão verde</span>
+    <button id="tutorial-fechar" aria-label="Fechar tutorial">✕</button>
   </div>
-</header>
 
-<main>
-  <section id="painel">
-    <div id="cena3d" aria-hidden="true"></div>
-    <button id="rele" aria-label="Acionar relé">
-      <span id="rele-icone">🔌</span>
-      <span id="rele-texto">ACIONAR</span>
-    </button>
-    <div id="faixas"></div>
-    <p id="dica">Toque no relé pra produzir ⚡. Compre geradores e automatize tudo!</p>
-  </section>
+  <div id="flutuantes"></div>
 
-  <nav id="abas">
-    <button data-aba="geradores" class="ativa">⚙️ Geradores</button>
-    <button data-aba="upgrades">🚀 Upgrades</button>
-    <button data-aba="conquistas">🏆 Conquistas</button>
-    <button data-aba="stats">📊 Planta</button>
-  </nav>
+  <div id="joystick" aria-label="Joystick para andar">
+    <div id="joystick-base"><div id="joystick-bolinha"></div></div>
+  </div>
 
-  <section id="aba-geradores" class="aba ativa"><div id="lista-geradores"></div></section>
-  <section id="aba-upgrades" class="aba"><div id="lista-upgrades"></div></section>
-  <section id="aba-conquistas" class="aba"><div id="lista-conquistas"></div></section>
-  <section id="aba-stats" class="aba">
-    <div id="stats"></div>
-    <div class="card">
-      <h3>🌱 Nova planta (prestígio)</h3>
-      <p id="prestigio-texto"></p>
-      <button id="btn-prestigio" class="btn">Inaugurar nova planta</button>
+  <button id="btn-loja">🛠️<span>Evoluções</span></button>
+  <div id="versao">Versão v3</div>
+
+  <div id="fallback" hidden>
+    <div id="fallback-caixa">
+      <h2>😕 O 3D não carregou</h2>
+      <p id="fallback-texto">Seu aparelho ou a conexão não conseguiu carregar a fábrica 3D (Three.js/WebGL). Confira a internet e tente de novo.</p>
+      <button class="btn" onclick="location.reload()">Tentar de novo</button>
     </div>
-    <div class="card">
-      <h3>⚙️ Ajustes</h3>
+  </div>
+</div>
+
+<div id="loja" hidden>
+  <div id="loja-caixa">
+    <div id="loja-topo">
+      <h2>🛠️ Evoluções da fábrica</h2>
+      <div id="loja-grana">💰 R$ 0</div>
+      <button id="loja-fechar" aria-label="Fechar loja">✕</button>
+    </div>
+    <p class="mini">Compre e veja aparecer em 3D na fábrica: esteiras ligando, robôs trabalhando, caminhão entregando…</p>
+    <div id="lista-evolucoes"></div>
+    <div id="loja-rodape">
       <button id="btn-som" class="btn">🔊 Som: ligado</button>
-      <button id="btn-reset" class="btn perigo">🗑️ Resetar tudo</button>
-      <p class="mini">Progresso salvo automaticamente neste aparelho. Versão v2</p>
+      <button id="btn-reset" class="btn perigo">🗑️ Recomeçar do zero</button>
+      <p class="mini">Progresso salvo automaticamente neste aparelho. Automações produzem mesmo com o jogo fechado (até 8h).</p>
     </div>
-  </section>
-</main>
+  </div>
+</div>
 
 <div id="modal" hidden><div id="modal-caixa">
   <h2 id="modal-titulo"></h2><p id="modal-texto"></p>
