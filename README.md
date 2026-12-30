@@ -1,17 +1,21 @@
-# Fernanda Care — Usina de Automação 3D (v6)
+# Fernanda Care — Usina de Automação 3D (v8)
 
 Jogo idle 3D do Sidney, homenagem à Fernanda: você começa num **terreno
 vazio** com uma bancada manual e constrói, obra por obra, a **Fernanda Care**
 — fábrica de equipamentos de fisioterapia pélvica (dispositivos de
 biofeedback/eletroestimulação e acessórios) para clínicas parceiras.
 Tom respeitoso e profissional, visual rosa/roxo suave com neon.
+**Papéis**: a **Fernanda é a CEO** da Fernanda Care (escritório dela,
+decisões e missões de história vêm dela); o **Sidney é o personagem
+controlável, gerente de manutenção e operações** administrando a fábrica.
 
-**Save v6** (`localStorage`, chave `usina-automacao-v6`). Se só existir o
-save da v5 (`usina-automacao-v5`), ele **migra automaticamente sem perder
-progresso**: grana, construções e melhorias ficam; os manutentores antigos
-ganham especialidade em rodízio (elétrica, mecânica, software) e grau mínimo
-conforme o antigo treinamento; as contagens viram
-`niveis.eletricista/mecanico/programador`. Reset volta ao terreno vazio.
+**Save v8** (`localStorage`, chave `usina-automacao-v8`). Migra
+automaticamente da chave v6 (`usina-automacao-v6`, usada pela v6 e pela v7)
+e da v5 (`usina-automacao-v5`) **sem perder progresso** (saves antigos ficam
+intactos): grana, construções e melhorias ficam; campos novos da v8
+(equipamentos do Sidney, RPG, história, colecionáveis, acessibilidade,
+equipamentos/nomes da equipe) entram com default seguro. Reset volta ao
+terreno vazio (mantém som/ambiente/acessibilidade).
 
 ## Fase 0 — terreno vazio
 Só bancada manual, pilha de componentes do fornecedor (silicone médico +
@@ -34,9 +38,16 @@ montar na bancada → produto simples (base R$ 8) → vender.
 | 11 | Expansão | R$ 7.500 | linha +40%, libera PLC |
 | 12 | Linha completa | R$ 11.000 | valor do produto dobra |
 | 13 | Planta Fernanda Care | R$ 18.000 | renda automática pesada |
+| 14 | Centro de P&D | R$ 120 mil | produto +, refugo −, licenças |
+| 15 | Planta 2 | R$ 300 mil | linha e renda em outro patamar |
+| 16 | Centro de exportação | R$ 700 mil | clínicas de fora, captura + |
+| 17 | Planta 3 | R$ 1,6 mi | escala industrial |
+| 18 | Campus Fernanda Care | R$ 3,5 mi | treinamento + clínica-escola |
+| 19 | Hub global Fernanda Care | R$ 8 mi | topo da curva, renda colossal |
 
-A **interface é por menus discretos**: Construir, Equipe/OS, Contratos,
-Upgrades, Missões e Config — barra no rodapé no retrato e lateral direita
+A **interface é por menus discretos**: Construir, Equipe/OS, **Você**
+(Sidney), Contratos (com o **mapa da cidade**), Upgrades, Missões (com
+história) e Config — barra no rodapé no retrato e lateral direita
 na paisagem (HUD compacto numa linha, painel encostado à direita com scroll
 interno; girar a tela reseta o joystick e reajusta tudo sem sobrepor). Cada
 menu abre o painel já na seção certa e trocar de menu troca de seção sem
@@ -179,20 +190,49 @@ ficar parado).
   `Cena3D.construir(id, estadoVisual)` (animação de obra), com
   `estadoVisual = {niveis, construcoes, proxima, carregando, chapas,
   prestigio, contratoNivel, reputacao, certificacao, produtoNivel,
-  manutentores: [{especialidade: 'eletrica'|'mecanica'|'software', grau: 0..4}],
+  jogador: {mochila, botas, luvas, capacete, exoesqueleto, patinete, ceo,
+    veiculo /* 0 nenhum, 1 van, 2 caminhão */, nivel, xp, pontos,
+    atributos: {forca, agilidade, tecnica, carisma}, talentos: [ids],
+    raridades: {slot: 0..3}, raridadeMaxima,
+    equipamentos: {slot: {nivel, raridade}}},
+  estacao: 'primavera'|'verao'|'outono'|'inverno',
+  escritorio: {nivel: 0..4, noEscritorio: bool},
+  boss: null | {tipo, hp, hpMax, fase},
+  manutentores: [{nome, especialidade, grau: 0..4,
+    equipamentos: {ferramentas, tablet, curso, epi, patinete, maleta},
+    raridades: {mesmas chaves: 0..3}, multiplicador, velocidade,
+    qualidade, xpMult}],
   ordensServico: [{numero, maquinaId, tipo, prioridade, responsavelIndice}]}`
   (`chapas` = componentes; `ordensServico` só as abertas, `responsavelIndice`
   é índice em `manutentores` ou `null`; `niveis` inclui
   `eletricista/mecanico/programador`, `manutentorTotal` e o legado
-  `manutentorSenior` = maior grau da equipe).
+  `manutentorSenior` = maior grau da equipe). Construções novas da v8 vão em
+  `construcoes` com ids estáveis (`centroPD`, `planta2`, `centroExportacao`,
+  `planta3`, `campusFernandaCare`, `hubGlobal`): a cena desenha o que
+  conhecer e usa fallback genérico bonito pro resto.
 - Opcionais chamados se existirem: `Cena3D.eventoVisual(tipo, ativo)`
-  (pedido urgente e eventos aleatórios) e `Cena3D.puzzleResolvido(bool)`.
+  (pedido urgente, eventos aleatórios e `'boss'`), `Cena3D.puzzleResolvido(bool)`
+  e `Cena3D.capturarFoto()` (modo foto: devolver dataURL PNG do canvas;
+  sem ele o app tenta `canvas.toDataURL` e, se falhar, pede print da tela).
+- **Callbacks que a cena chama no app** (`window.JogoCallbacks`, alias
+  `window.Jogo`):
+  - `JogoCallbacks.noEscritorio(dentro, distancia, angulo)` — escritório
+    físico: evoluções do personagem só dentro dele. A cena chama ao
+    entrar/sair da área (e pode mandar distância em metros e ângulo em rad
+    pra seta do menu Você). Estado inicial: fora. Anti-trava do app: se a
+    cena nunca chamar, após 90s de sessão (ou sem 3D) aparece botão discreto
+    "Já estou no escritório da Fernanda" que libera manualmente até a cena
+    dizer o contrário. O escritório da CEO evolui com as construções
+    (`estadoVisual.escritorio.nivel` 0 terreno → 4 campus).
+  - `JogoCallbacks.carinhoRavena(dormindo)` — carinho na mascote: acordada
+    +50%/2min; dormindo (`dormindo=true`) +20%/90s, texto "Ela está
+    dormindo... bônus menor". Equivale a `hooks.ravenaBonus(dormindo)`.
 
 ## Arquivos
 `index.html`, `style.css` (rosa/roxo + neon), `app.js` (economia, loja,
 HUD, missões/recompensas, contratos, P&D, marketing, banco, eventos,
-puzzles, menus/painéis, ícones SVG, save v6 com migração do v5), `cena3d.js` (mundo 3D), `manifest.webmanifest`,
-`sw.js` (network-first, cache `usina-automacao-v6`).
+puzzles, menus/painéis, ícones SVG, save v8 com migração da v6/v5), `cena3d.js` (mundo 3D), `manifest.webmanifest`,
+`sw.js` (network-first, cache `usina-automacao-v8`).
 Publicar igual aos outros apps: repo público no GitHub + Pages. Falta o
 `image.png` (ícone) subir pelo Sidney, pois o conector não sobe binário.
 Se o Three.js (CDN unpkg three@0.149.0) ou o WebGL falhar, aparece uma
@@ -207,3 +247,86 @@ em todos os SVGs, assets com ?v=7, SW network-first com cache:'no-store',
 update+reload único ao trocar de SW, iniciar() da cena e init do app em
 try/catch (fallback em vez de tela preta), render imediato e resize forçado.
 Save continua na chave v6 (progresso preservado).
+
+## v8 — Você, equipe equipada, RPG, história, mapa e longevidade
+- **Menu Você (Sidney)**: mochila e botas (mesmos níveis/compra do menu
+  Upgrades, sem duplicar), luvas de precisão (chance de pegar +1 extra),
+  capacete com lanterna (refugo menor, +tempo no puzzle), exoesqueleto
+  (+6 de capacidade/nível), patinete/empilhadeira (velocidade na cena,
+  venda manual +), uniforme de gerente sênior (valor e bônus de contrato +;
+  id `ceo` mantido no save/contrato) e **veículo**
+  (0 nenhum → 1 van → 2 caminhão: clínica do mapa e contratos maiores).
+  Nível atual, próximo custo e efeito sempre visíveis. **Só compra dentro
+  do escritório da Fernanda, CEO** (ver callbacks acima); fora, o menu
+  mostra "Vá ao escritório da Fernanda (CEO)" com distância/seta quando a
+  cena informa. O menu Você mostra o cargo: gerente de manutenção e
+  operações.
+- **Funcionários com nome e evoluções por pessoa** (menu Equipe/OS, card
+  expansível "Evoluções"): ferramentas melhores, tablet, curso/treinamento,
+  EPI premium, patinete interno e maleta profissional — níveis com custo
+  crescente e efeito real (velocidade de conserto/deslocamento, XP por
+  conserto e qualidade/refugo da equipe), expostos pra cena em
+  `manutentores[].equipamentos/multiplicador/velocidade/qualidade/xpMult`.
+  Promoção de grau mantida.
+- **RPG do Sidney**: nível/XP próprios (vender, consertar, construir,
+  missões, contratos, chefes), 2 pontos por nível pra distribuir em
+  **Força** (capacidade/venda manual), **Agilidade** (velocidade/entrega),
+  **Técnica** (puzzle/pegar extra/conserto) e **Carisma** (valor/contratos),
+  tudo com efeito real. **Árvore de talentos** com pré-requisitos: Mãos de
+  Ouro, Olho Clínico, Maratonista, Negociador, Líder Nato e
+  Engenheiro-Chefe. RPG/história/colecionáveis **ficam no prestígio**;
+  equipamentos de nível resetam com as melhorias.
+- **Raridades** comum/raro/épico/lendário (cor + nome) nos equipamentos do
+  Sidney e da equipe, integradas às evoluções (nível = evolução, raridade
+  = qualidade): drops de baú (60%), pedido urgente (40%) e chefe (2 drops
+  garantidos), ou refino pago por item.
+- **História em capítulos** (menu Missões): 8 capítulos com diálogos da
+  Fernanda (CEO, retrato SVG desenhado — cabelo longo ondulado
+  castanho com mechas loiras bem visíveis, óculos, kimono floral claro, top vermelho), do Sidney,
+  de clientes e da equipe; objetivo, recompensa e progresso salvo, sem
+  travar o gameplay (dá pra fechar e voltar).
+- **Chefes de evento**: auditoria final e quebra catastrófica (após a
+  Planta Fernanda Care ou reputação 4/5; automáticos a cada ~12 min ou pelo
+  botão "Enfrentar agora"), barra de vida/fases no HUD, produção reduzida
+  por fase, dano vendendo/consertando/resolvendo puzzle/entregando
+  contrato, recompensa grande + drops; expirar multa e derruba reputação.
+- **Mapa da cidade** (botão no menu Contratos): clínica parceira (vender
+  carregado com bônus, veículo aumenta), fornecedor (encher a mochila de
+  componentes pagando, desconto na primavera) e banco (negociar juros ou
+  pegar empréstimo), integrados a contratos/pedido urgente/economia.
+- **Estações do ano suecas** pela data real (`estadoVisual.estacao`):
+  verão demanda +8%, inverno entregas manuais −15% e demanda −3%,
+  primavera fornecedor −20% no mapa, outono neutro.
+- **Escritório da Fernanda — troféus** (menu Missões): prateleira de conquistas +
+  12 colecionáveis acháveis (chave do galpão, foto da Ravena, miniatura da
+  van, crachá de gerente sênior...).
+- **Longevidade**: 6 fases após a Planta Fernanda Care (tabela acima),
+  melhorias endgame (laboratório, linha da Planta 2, logística, automação
+  do campus), 3 tiers novos de contrato (rede hospitalar, saúde pública,
+  Global Care) e 3 de P&D (sensor inteligente, plataforma de dados, linha
+  hospitalar, até x7,2). **Meta sempre visível** no HUD (próxima obra e
+  quanto falta). Prestígio com bônus que mudam o jogo: 1º −10% nas obras,
+  2º começa com eletricista+mecânico, 3º offline até 12h, 4º −20% nas
+  obras + mochila/botas de largada; chips com teto de 25 por prestígio.
+  Simulação de economia (renda teórica no teto, sem quebras): cada fase
+  nova leva ~11–68 min só de renda teórica crescente; com quebras, custos
+  e o jogador real, e maxando melhorias endgame/prestígios, são dezenas de
+  horas de idle — curva crescente, sem parede morta.
+- **Áudio refeito** (WebAudio): pop macio ao pegar, moedinhas ao vender,
+  martelada abafada + brilho ao construir, arpejo em conquista/promoção,
+  tick de menu, erro grave gentil, alarme discreto; volume baixo, envelope
+  suave, filtro passa-baixas, variação de pitch, throttle por tipo, máx. 6
+  vozes, nada antes da primeira interação. Ambiente de fábrica opcional
+  (ruído filtrado + hum bem baixinho) com toggle próprio, desligado por
+  padrão. Sem onda quadrada estridente.
+- **Polimento**: transições com easing, botão pressionado, item comprável
+  pulsando discreto, números flutuantes, barra de XP animada, sombras
+  suaves nos cards, paleta rosa/roxo coesa; **acessibilidade** persistida
+  (tamanho de fonte, reduzir animações, modo daltonismo) e respeito a
+  `prefers-reduced-motion`. **Modo foto** no Config esconde HUD/menus e
+  tenta baixar o canvas (ver `Cena3D.capturarFoto`).
+- **Ranking online: futuro** — precisa de servidor (contas, anti-cheat e
+  sincronização); não implementado na v8 de propósito.
+- Assets `?v=8`, cache `usina-automacao-v8`, CSS crítico inline mantido,
+  ícones SVG de tamanho fixo e **zero emojis** (inclusive os relógios que
+  restavam em toasts/fila de OS).

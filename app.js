@@ -1,4 +1,4 @@
-/* Fernanda Care — Usina de Automação 3D v6: economia, loja, HUD e save.
+/* Fernanda Care — Usina de Automação 3D v8: economia, loja, HUD e save.
    Você começa num TERRENO VAZIO com uma bancada manual, montando acessórios
    de fisioterapia pélvica (biofeedback / eletroestimulação) para clínicas.
    Cada compra CONSTRÓI uma etapa da planta, nesta ordem:
@@ -9,12 +9,16 @@
    automação) com Ordens de Serviço (OS): cada quebra abre uma OS classificada
    e só o especialista da área atende; sem especialista, a OS fica aguardando
    (o jogador conserta na mão ou no puzzle da quebra grande).
-   Save v6 (usina-automacao-v6); se só existir o save v5, ele é migrado sem
-   perder progresso (manutentores antigos ganham especialidade em rodízio). */
+   Save v8 (usina-automacao-v8); migra da chave v6 (usada pela v6/v7) e da
+   v5 sem perder progresso. v8: menu Você (equipamentos do Sidney), evoluções
+   por funcionário, RPG (nível/atributos/talentos/raridades), história,
+   chefes de evento, fases após a Planta Fernanda Care, áudio refeito e
+   polimento de interface. */
 'use strict';
 
 const $ = id => document.getElementById(id);
-const SAVE_KEY = 'usina-automacao-v6';
+const SAVE_KEY = 'usina-automacao-v8';
+const SAVE_KEY_V6 = 'usina-automacao-v6'; /* v6 e v7 usavam esta chave; só leitura */
 const SAVE_KEY_V5 = 'usina-automacao-v5'; /* só leitura, pra migrar */
 
 /* ---------- ícones SVG próprios (sem emojis na interface) ----------
@@ -101,7 +105,24 @@ const ICONES = {
   biofeedback: '<rect x="5" y="7" width="14" height="12" rx="2"/><path d="M9 7L7 3.5M7.5 13h2l1.5-3 2.5 5 1.5-2h1.5"/>',
   tenda: '<path d="M4 20.5V10.5l8-6 8 6v10"/><path d="M4 10.5h16M10 20.5v-5h4v5M12 4.5V2.5h3.5"/>',
   microscopio: '<path d="M10.5 3h3M12 3v6.5M12 9.5L7.5 16.5M5 20.5h14M8.5 16.5h6l1 4"/>',
-  roleta: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.2"/><path d="M12 3.5v6.3M12 14.2v6.3M3.5 12h6.3M14.2 12h6.3M6 6l4.4 4.4M13.6 13.6L18 18M18 6l-4.4 4.4M10.4 13.6L6 18"/>'
+  roleta: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.2"/><path d="M12 3.5v6.3M12 14.2v6.3M3.5 12h6.3M14.2 12h6.3M6 6l4.4 4.4M13.6 13.6L18 18M18 6l-4.4 4.4M10.4 13.6L6 18"/>',
+  voce: '<circle cx="12" cy="7.5" r="3.6"/><path d="M5.5 20.5c.7-3.6 3.3-5.3 6.5-5.3s5.8 1.7 6.5 5.3"/><path fill="currentColor" stroke="none" d="M18.6 3.2l.8 1.7 1.9.3-1.4 1.3.4 1.9-1.7-.9-1.7.9.4-1.9-1.4-1.3 1.9-.3z"/>',
+  luvas: '<path d="M8 21v-8.5a3.5 3.5 0 0 1 7 0V9a2 2 0 0 1 4 0v5.5a6.5 6.5 0 0 1-6.5 6.5z"/><path d="M8 17.5h11M11.5 8V5.5"/>',
+  capacete: '<path d="M4 16.5a8 8 0 0 1 6-7.7V6h4v2.3a8 8 0 0 1 6 8.2z"/><path d="M2.5 19.5h19"/><circle cx="12" cy="12.5" r="1.8"/><path d="M12 14.3v2.2"/>',
+  exoesqueleto: '<circle cx="12" cy="4.5" r="2.2"/><path d="M12 6.7v6M12 9.5L6.5 12M12 9.5l5.5 2.5M12 12.7L8.5 20M12 12.7l3.5 7.3"/><path d="M5 12.5l-1.5 4M19 12.5l1.5 4M7 20.5h3M14 20.5h3"/>',
+  patinete: '<path d="M4 20.5h11M15 20.5L18.5 8M16.5 5.5h4M18.5 8l-2.5.5"/><circle cx="5.5" cy="20.5" r="1.7"/><circle cx="18" cy="20.5" r="1.7"/>',
+  ceo: '<path d="M8.5 3.5L12 7l3.5-3.5L19 6l-2 14.5H7L5 6z"/><path d="M12 7l-1.6 3L12 18l1.6-8z"/>',
+  tablet: '<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M10.5 18h3M9.5 8h5M9.5 11.5h3.5"/>',
+  maleta: '<rect x="3.5" y="8" width="17" height="12" rx="2"/><path d="M9 8V6a3 3 0 0 1 6 0v2M3.5 13.5h17M12 12v3"/>',
+  curso: '<path d="M12 5L2.5 9.5 12 14l9.5-4.5z"/><path d="M6.5 11.5V16c0 1.7 2.5 3 5.5 3s5.5-1.3 5.5-3v-4.5M21.5 9.5V15"/><path d="M17.5 17.5l1.8 1.8 3.2-3.6"/>',
+  forca: '<path d="M7 10V6.5a2 2 0 0 1 4 0V10M11 10V5a2 2 0 0 1 4 0v6.5c0 5-2.5 9.5-7.5 9.5A6.5 6.5 0 0 1 2 14.5V13a2.5 2.5 0 0 1 5-1.6"/>',
+  agilidade: '<path d="M4 7h9M2.5 12h11M5 17h8"/><path d="M15.5 5l6 7-6 7"/>',
+  tecnica: '<circle cx="12" cy="12" r="3"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/>',
+  carisma: '<path d="M4 11.5a8 8 0 1 1 2.3 5.7L4 21l.9-3.4A8 8 0 0 1 4 11.5z"/><path d="M8.5 10h7M8.5 13.5h4.5"/>',
+  talento: '<path d="M12 21v-7"/><circle cx="12" cy="10" r="3"/><circle cx="5.5" cy="14.5" r="2.4"/><circle cx="18.5" cy="14.5" r="2.4"/><path d="M10 12.5L7 13M14 12.5l3 .5"/>',
+  chefe: '<path d="M4 19h16M5 19L3.5 8l6 4L12 5l2.5 7 6-4L19 19z"/><circle cx="12" cy="15.5" r="1.6"/>',
+  historia: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11M9 8h6"/>',
+  exportacao: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5a14.5 14.5 0 0 1 0 17M12 3.5a14.5 14.5 0 0 0 0 17"/><path d="M16.5 5.5l3-2M19.5 3.5v3h-3"/>'
 };
 function iconeSVG(nome, classe) {
   return '<svg class="ic' + (classe ? ' ' + classe : '') + '" width="18" height="18" viewBox="0 0 24 24" fill="none" ' +
@@ -217,7 +238,21 @@ const CONSTRUCOES = [
   { id: 'linhaCompleta', nome: 'Linha completa', icone: 'brilho', custo: 11000, energia: 12, operadores: 2,
     desc: 'Linha sincronizada de ponta a ponta: produto vale o dobro.' },
   { id: 'fernandaCare', nome: 'Planta Fernanda Care', icone: 'flor', custo: 18000, energia: 20, operadores: 5,
-    desc: 'A planta inteira trabalhando pela saúde pélvica: renda automática pesada.' }
+    desc: 'A planta inteira trabalhando pela saúde pélvica: renda automática pesada.' },
+  /* v8: longevidade — fases após a planta (a cena recebe os ids em
+     estadoVisual.construcoes e desenha fallback genérico se não conhecer) */
+  { id: 'centroPD', nome: 'Centro de P&D', icone: 'microscopio', custo: 120000, energia: 14, operadores: 4,
+    desc: 'Pesquisa própria: produto vale mais, refugo menor e renda de licenças.' },
+  { id: 'planta2', nome: 'Planta 2', icone: 'fabrica', custo: 300000, energia: 26, operadores: 8,
+    desc: 'Segunda planta completa: a linha dobra de fôlego e a renda automática cresce.' },
+  { id: 'centroExportacao', nome: 'Centro de exportação', icone: 'exportacao', custo: 700000, energia: 18, operadores: 6,
+    desc: 'Logística internacional: clínicas de fora comprando Fernanda Care.' },
+  { id: 'planta3', nome: 'Planta 3', icone: 'predio', custo: 1600000, energia: 34, operadores: 10,
+    desc: 'Terceira planta: escala industrial de verdade, produção e renda em outro patamar.' },
+  { id: 'campusFernandaCare', nome: 'Campus Fernanda Care', icone: 'flor', custo: 3500000, energia: 44, operadores: 14,
+    desc: 'Campus com treinamento, clínica-escola e produção integrada.' },
+  { id: 'hubGlobal', nome: 'Hub global Fernanda Care', icone: 'globo', custo: 8000000, energia: 60, operadores: 18,
+    desc: 'Hub mundial da marca: o topo da curva — renda automática colossal.' }
 ];
 const CONSTRUCAO_POR_ID = {};
 CONSTRUCOES.forEach(c => { CONSTRUCAO_POR_ID[c.id] = c; });
@@ -225,7 +260,7 @@ CONSTRUCOES.forEach(c => { CONSTRUCAO_POR_ID[c.id] = c; });
 /* ---------- melhorias repetíveis (E.niveis; construção é E.construcoes) ---------- */
 const MELHORIAS = [
   { id: 'mochila', nome: 'Mochila maior', icone: 'mochila', custo: 40, crescimento: 2.0, max: 10, requer: null,
-    desc: n => `Carrega ${capacidade(n)} componentes e ${capacidade(n)} produtos (agora ${capacidade(Math.max(0, n - 1))}).` },
+    desc: n => `Carrega ${capacidadeBase(n)} componentes e produtos pela mochila (total atual ${capacidadeTotal()}, com força/exoesqueleto).` },
   { id: 'botas', nome: 'Botas rápidas', icone: 'botas', custo: 35, crescimento: 2.0, max: 8, requer: null,
     desc: () => 'Anda 18% mais rápido pelo terreno e pela planta.' },
   { id: 'ferramentas', nome: 'Ferramentas boas', icone: 'chave', custo: 60, crescimento: 2.2, max: 12, requer: null,
@@ -280,10 +315,280 @@ const MELHORIAS = [
   { id: 'linhaCompleta', nome: 'Sincronizar linha', icone: 'brilho', custo: 9000, crescimento: 2.6, max: 6, requer: 'linhaCompleta',
     desc: () => 'Linha 25% mais rápida a cada sincronização.' },
   { id: 'fernandaCare', nome: 'Ampliar a Fernanda Care', icone: 'flor', custo: 14000, crescimento: 2.7, max: 6, requer: 'fernandaCare',
-    desc: () => 'Mais alas, mais clínicas atendidas: renda automática maior.' }
+    desc: () => 'Mais alas, mais clínicas atendidas: renda automática maior.' },
+  { id: 'laboratorioPD', nome: 'Laboratório avançado', icone: 'microscopio', custo: 80000, crescimento: 2.6, max: 10, requer: 'centroPD',
+    desc: () => 'Produto vale +10% e o refugo cai um pouco a cada nível.' },
+  { id: 'linhaPlanta2', nome: 'Linha da Planta 2+', icone: 'fabrica', custo: 150000, crescimento: 2.6, max: 10, requer: 'planta2',
+    desc: () => 'Renda automática +15% a cada nível.' },
+  { id: 'logisticaExportacao', nome: 'Logística de exportação', icone: 'caminhao', custo: 300000, crescimento: 2.7, max: 10, requer: 'centroExportacao',
+    desc: () => 'Renda automática +15% e captura de venda maior a cada nível.' },
+  { id: 'automacaoCampus', nome: 'Automação do campus', icone: 'cpu', custo: 800000, crescimento: 2.8, max: 10, requer: 'campusFernandaCare',
+    desc: () => 'O campus inteiro coordenado: automação rende 25% mais por nível.' }
 ];
 
-function capacidade(nivelMochila) { return 3 + 3 * (nivelMochila || 0); }
+function capacidadeBase(nivelMochila) { return 3 + 3 * (nivelMochila || 0); }
+function capacidade(nivelMochila) { return capacidadeBase(nivelMochila); } /* legado */
+/* Capacidade real de carregar: mochila + exoesqueleto (+6/nível) + Força
+   (1 a cada 2 pontos) + bônus de raridade da mochila/exoesqueleto. */
+function capacidadeTotal() {
+  const rar = (E.rpg && E.rpg.raridades) || {};
+  return capacidadeBase(nivel('mochila')) +
+    6 * nivelJogador('exoesqueleto') +
+    Math.floor(atributo('forca') / 2) +
+    [0, 1, 2, 4][rar.mochila || 0] + [0, 2, 4, 7][rar.exoesqueleto || 0];
+}
+
+
+/* ---------- v8: equipamentos do jogador (menu Você) ----------
+   Mochila/botas continuam em E.niveis (mesma compra do menu Upgrades, sem
+   duplicar); luvas/capacete/exoesqueleto/patinete/ceo vivem em
+   E.jogadorEquip. estadoVisual().jogador junta tudo pra cena. */
+const JOGADOR_EQUIP = [
+  { id: 'mochila', nome: 'Mochila maior', icone: 'mochila', melhoria: true,
+    efeito: n => 'Capacidade base ' + capacidadeBase(n) + ' componentes/produtos' },
+  { id: 'botas', nome: 'Botas rápidas', icone: 'botas', melhoria: true,
+    efeito: n => 'Velocidade +' + (18 * n) + '% pelo terreno (cena)' },
+  { id: 'luvas', nome: 'Luvas de precisão', icone: 'luvas', custo: 120, crescimento: 2.1, max: 8, requer: null,
+    efeito: n => 'Chance de pegar +1 extra: ' + Math.round(Math.min(60, 8 * n)) + '% (pega/entrega mais rápido)' },
+  { id: 'capacete', nome: 'Capacete com lanterna', icone: 'capacete', custo: 300, crescimento: 2.2, max: 6, requer: 'galpao',
+    efeito: n => 'Refugo −' + (0.15 * n).toFixed(2).replace('.', ',') + '% e +' + (5 * n) + 's no puzzle de quebra grande' },
+  { id: 'exoesqueleto', nome: 'Exoesqueleto', icone: 'exoesqueleto', custo: 1500, crescimento: 2.4, max: 6, requer: 'injetora',
+    efeito: n => 'Capacidade +' + (6 * n) + ' (carrega lotes grandes de uma vez)' },
+  { id: 'patinete', nome: 'Patinete / empilhadeira própria', icone: 'patinete', custo: 800, crescimento: 2.3, max: 6, requer: 'esteira',
+    efeito: n => 'Deslocamento bem mais rápido (cena) e venda manual +' + (3 * n) + '%' },
+  { id: 'ceo', nome: 'Uniforme de gerente sênior', icone: 'ceo', custo: 4000, crescimento: 2.5, max: 5, requer: 'salaLimpa',
+    efeito: n => 'Valor do produto +' + (4 * n) + '% e bônus de contrato +' + (5 * n) + '% (presença de gerente que a Fernanda, CEO, aprovou)' },
+  { id: 'veiculo', nome: 'Veículo de entrega', icone: 'caminhao', custo: 6000, crescimento: 4, max: 2, requer: 'esteira',
+    efeito: n => n === 0 ? 'Sem veículo: entregas na mão'
+      : n === 1 ? 'Van: venda na clínica (mapa) +15% e entregas de contrato bem maiores'
+      : 'Caminhão: venda na clínica (mapa) +30% e lotes enormes de contrato' }
+];
+const JOGADOR_EQUIP_POR_ID = {};
+JOGADOR_EQUIP.forEach(d => { JOGADOR_EQUIP_POR_ID[d.id] = d; });
+function nivelJogador(id) {
+  if (id === 'mochila' || id === 'botas') return nivel(id);
+  return (E.jogadorEquip && E.jogadorEquip[id]) || 0;
+}
+function melhoriaPorId(id) { return MELHORIAS.find(m => m.id === id) || null; }
+function custoEquipJogador(def) {
+  if (def.melhoria) return custoDe(melhoriaPorId(def.id));
+  return Math.ceil(def.custo * Math.pow(def.crescimento, nivelJogador(def.id)));
+}
+function maxEquipJogador(def) {
+  return def.melhoria ? melhoriaPorId(def.id).max : def.max;
+}
+function equipJogadorLiberado(def) {
+  if (def.melhoria) return melhoriaLiberada(melhoriaPorId(def.id));
+  return !def.requer || construida(def.requer);
+}
+
+/* ---------- v8: evoluções por funcionário (menu Equipe/OS) ---------- */
+const EQUIP_EQUIPE = [
+  { id: 'ferramentas', nome: 'Ferramentas melhores', icone: 'chave', custo: 250, crescimento: 2.1, max: 8,
+    efeito: n => 'Conserto +' + (7 * n) + '% mais rápido' },
+  { id: 'tablet', nome: 'Tablet de manutenção', icone: 'tablet', custo: 400, crescimento: 2.2, max: 6,
+    efeito: n => 'XP de conserto +' + (15 * n) + '% (OS e histórico na mão)' },
+  { id: 'curso', nome: 'Curso / treinamento', icone: 'curso', custo: 600, crescimento: 2.3, max: 6,
+    efeito: n => 'Qualidade da equipe sobe (refugo menor) e XP +' + (10 * n) + '%' },
+  { id: 'epi', nome: 'EPI premium', icone: 'colete', custo: 200, crescimento: 2.0, max: 6,
+    efeito: n => 'Segurança e foco: qualidade sobe e XP +' + (5 * n) + '%' },
+  { id: 'patinete', nome: 'Patinete interno', icone: 'patinete', custo: 500, crescimento: 2.2, max: 5,
+    efeito: n => 'Chega na máquina +' + (5 * n) + '% mais rápido (cena)' },
+  { id: 'maleta', nome: 'Maleta profissional', icone: 'maleta', custo: 350, crescimento: 2.15, max: 6,
+    efeito: n => 'Conserto +' + (3 * n) + '% e qualidade da equipe sobe' }
+];
+const EQUIP_EQUIPE_POR_ID = {};
+EQUIP_EQUIPE.forEach(d => { EQUIP_EQUIPE_POR_ID[d.id] = d; });
+const NOMES_EQUIPE = ['Ana', 'Bruno', 'Carla', 'Diego', 'Elisa', 'Fábio', 'Gabi', 'Heitor',
+  'Igor', 'Júlia', 'Kaique', 'Lara', 'Marcos', 'Nina', 'Otávio', 'Paula', 'Rafa', 'Sara'];
+function equipamentosZerados() {
+  const o = {}; EQUIP_EQUIPE.forEach(d => { o[d.id] = 0; }); return o;
+}
+function nivelEquipEquipe(m, id) {
+  return (m && m.equipamentos && m.equipamentos[id]) || 0;
+}
+function custoEquipEquipe(def, m) {
+  return Math.ceil(def.custo * Math.pow(def.crescimento, nivelEquipEquipe(m, def.id)));
+}
+/* Multiplicadores reais do funcionário (economia + cena via estadoVisual):
+   velocidade = conserto/deslocamento; qualidade = redução de refugo da
+   equipe; xp = XP creditado por conserto. Raridade soma um bônus pequeno. */
+function multEquipe(m) {
+  const rar = (m && m.raridades) || {};
+  const somaRar = EQUIP_EQUIPE.reduce((s, d) => s + (rar[d.id] || 0), 0);
+  return {
+    velocidade: 1 + 0.07 * nivelEquipEquipe(m, 'ferramentas') +
+      0.05 * nivelEquipEquipe(m, 'patinete') + 0.03 * nivelEquipEquipe(m, 'maleta') +
+      0.02 * somaRar,
+    qualidade: 0.004 * nivelEquipEquipe(m, 'curso') +
+      0.003 * nivelEquipEquipe(m, 'maleta') + 0.002 * nivelEquipEquipe(m, 'epi') +
+      0.001 * somaRar,
+    xp: 1 + 0.15 * nivelEquipEquipe(m, 'tablet') +
+      0.10 * nivelEquipEquipe(m, 'curso') + 0.05 * nivelEquipEquipe(m, 'epi') +
+      (talento('liderNato') ? 0.25 : 0)
+  };
+}
+function qualidadeEquipeTotal() {
+  if (!E.manutentores.length) return 0;
+  const media = E.manutentores.reduce((s, m) => s + multEquipe(m).qualidade, 0) /
+    E.manutentores.length;
+  return Math.min(0.012, media);
+}
+
+/* ---------- v8 RPG: raridades, atributos, talentos ---------- */
+const RARIDADES = [
+  { nome: 'Comum', classe: 'rar-comum' }, { nome: 'Raro', classe: 'rar-raro' },
+  { nome: 'Épico', classe: 'rar-epico' }, { nome: 'Lendário', classe: 'rar-lendario' }
+];
+function raridadeJogador(id) {
+  return (E.rpg && E.rpg.raridades && E.rpg.raridades[id]) || 0;
+}
+function raridadeEquipe(m, id) {
+  return (m && m.raridades && m.raridades[id]) || 0;
+}
+function custoRefinar(nivelAtual, raridade) {
+  return Math.ceil(400 * Math.pow(raridade + 1, 2) * (1 + 0.3 * nivelAtual));
+}
+const ATRIBUTOS = [
+  { id: 'forca', nome: 'Força', icone: 'forca',
+    desc: n => 'Capacidade +' + Math.floor(n / 2) + ' (1 a cada 2 pontos) e venda manual +' + n + '%' },
+  { id: 'agilidade', nome: 'Agilidade', icone: 'agilidade',
+    desc: n => 'Velocidade +' + (2 * n) + '% (cena) e entrega manual mais rápida' },
+  { id: 'tecnica', nome: 'Técnica', icone: 'tecnica',
+    desc: n => 'Puzzle +' + (2 * n) + 's, chance de pegar extra e bônus de conserto manual' },
+  { id: 'carisma', nome: 'Carisma', icone: 'carisma',
+    desc: n => 'Valor do produto +' + n + '% e bônus de contrato +' + (2 * n) + '%' }
+];
+function atributo(id) {
+  return (E.rpg && E.rpg.atributos && E.rpg.atributos[id]) || 0;
+}
+const TALENTOS = [
+  { id: 'maosDeOuro', nome: 'Mãos de Ouro', icone: 'moeda', pontos: 2,
+    reqTxt: 'Sidney nível 5', req: () => E.rpg.nivel >= 5,
+    desc: 'Valor do produto +10% permanente.' },
+  { id: 'olhoClinico', nome: 'Olho Clínico', icone: 'lupa', pontos: 2,
+    reqTxt: 'Técnica 3', req: () => atributo('tecnica') >= 3,
+    desc: 'Refugo 20% menor (relativo) em toda a planta.' },
+  { id: 'maratonista', nome: 'Maratonista', icone: 'agilidade', pontos: 1,
+    reqTxt: 'Agilidade 3', req: () => atributo('agilidade') >= 3,
+    desc: 'Entrega manual 50% mais rápida (contratos e pedidos).' },
+  { id: 'negociador', nome: 'Negociador', icone: 'contrato', pontos: 2,
+    reqTxt: 'Carisma 3', req: () => atributo('carisma') >= 3,
+    desc: 'Bônus de contrato +15%.' },
+  { id: 'liderNato', nome: 'Líder Nato', icone: 'equipe', pontos: 3,
+    reqTxt: 'Sidney nível 8 e Mãos de Ouro', req: () => E.rpg.nivel >= 8 && talento('maosDeOuro'),
+    desc: 'Equipe ganha +25% de XP em cada conserto.' },
+  { id: 'engenheiroChefe', nome: 'Engenheiro-Chefe', icone: 'construcao', pontos: 3,
+    reqTxt: 'Técnica 6 e Olho Clínico', req: () => atributo('tecnica') >= 6 && talento('olhoClinico'),
+    desc: 'Bônus do puzzle de quebra grande +50% e XP do Sidney em conserto dobrado.' }
+];
+function talento(id) {
+  return !!(E.rpg && E.rpg.talentos && E.rpg.talentos[id]);
+}
+function xpSidneyParaNivel(n) { return Math.round(80 * Math.pow(n, 1.5)); }
+function ganharXPSidney(qtd) {
+  if (!E.rpg || !(qtd > 0)) return;
+  E.rpg.xp += qtd;
+  while (E.rpg.xp >= xpSidneyParaNivel(E.rpg.nivel)) {
+    E.rpg.xp -= xpSidneyParaNivel(E.rpg.nivel);
+    E.rpg.nivel++;
+    E.rpg.pontos += 2;
+    toast('Sidney subiu pro nível ' + E.rpg.nivel + '! +2 pontos de habilidade no menu Você.');
+    flutuante('Sidney Nv ' + E.rpg.nivel + '!');
+    tocarSom('conquista');
+    vibrar(70);
+  }
+}
+/* Drop de raridade (baú, pedido urgente, chefe): sobe a raridade de um
+   equipamento que já existe (seu ou da equipe). Devolve o texto do prêmio. */
+function sortearRaridade() {
+  const candidatos = [];
+  JOGADOR_EQUIP.forEach(d => {
+    if (nivelJogador(d.id) > 0 && raridadeJogador(d.id) < 3) {
+      candidatos.push({ dono: 'jogador', id: d.id, nome: d.nome });
+    }
+  });
+  E.manutentores.forEach((m, i) => {
+    EQUIP_EQUIPE.forEach(d => {
+      if (nivelEquipEquipe(m, d.id) > 0 && raridadeEquipe(m, d.id) < 3) {
+        candidatos.push({ dono: i, id: d.id, nome: d.nome + ' de ' + nomeManutentor(i) });
+      }
+    });
+  });
+  if (!candidatos.length) return null;
+  const c = candidatos[Math.floor(Math.random() * candidatos.length)];
+  if (c.dono === 'jogador') E.rpg.raridades[c.id]++;
+  else E.manutentores[c.dono].raridades[c.id]++;
+  const nova = c.dono === 'jogador' ? raridadeJogador(c.id)
+    : raridadeEquipe(E.manutentores[c.dono], c.id);
+  return c.nome + ' virou ' + RARIDADES[nova].nome + '!';
+}
+
+/* ---------- estações do ano suecas (data real) ---------- */
+function estacaoAtual(data) {
+  const mes = (data || new Date()).getMonth(); /* 0=jan */
+  if (mes === 11 || mes <= 1) return { id: 'inverno', nome: 'Inverno sueco',
+    desc: 'Neve: entregas manuais 15% mais lentas e demanda −3%.' };
+  if (mes <= 4) return { id: 'primavera', nome: 'Primavera sueca',
+    desc: 'Fornecedor com 20% de desconto no mapa da cidade.' };
+  if (mes <= 7) return { id: 'verao', nome: 'Verão sueco',
+    desc: 'Dias longos: demanda das clínicas +8% no valor do produto.' };
+  return { id: 'outono', nome: 'Outono sueco',
+    desc: 'Folhas caindo: ritmo normal, bom pra organizar a planta.' };
+}
+function multEstacaoValor() {
+  const e = estacaoAtual().id;
+  return e === 'verao' ? 1.08 : e === 'inverno' ? 0.97 : 1;
+}
+
+/* ---------- v8: prestígio com bônus que mudam o jogo ---------- */
+function descontoObra() { return E.prestigios >= 4 ? 0.20 : E.prestigios >= 1 ? 0.10 : 0; }
+function custoObra(obra) { return Math.ceil(obra.custo * (1 - descontoObra())); }
+function offlineCapSeg() { return (E.prestigios >= 3 ? 12 : 8) * 3600; }
+
+/* ---------- escritório físico ----------
+   Evoluções do personagem (equipamentos, atributos, talentos) só dentro do
+   escritório no mundo 3D. CONTRATO COM A CENA: ao entrar/sair da área do
+   escritório (e, se quiser, periodicamente com a distância), a cena chama
+     window.JogoCallbacks.noEscritorio(dentro, distancia, angulo)
+     dentro=bool; distancia=metros (opcional); angulo=rad p/ seta (opcional)
+   (alias: window.Jogo.definirNoEscritorio). Estado inicial: fora.
+   Anti-trava: se a cena nunca chamar (ex.: cena antiga/sem 3D), após 90s de
+   sessão — ou sem Cena3D — aparece um botão discreto "Já estou no
+   escritório" que libera manualmente até a cena dizer o contrário. */
+let noEscritorio = false, distanciaEscritorio = null, anguloEscritorio = null;
+let cenaAvisouEscritorio = false, escritorioManual = false;
+const inicioSessao = Date.now();
+function definirNoEscritorio(dentro, distancia, angulo) {
+  cenaAvisouEscritorio = true;
+  const mudou = !!dentro !== noEscritorio;
+  noEscritorio = !!dentro;
+  if (noEscritorio) escritorioManual = false;
+  distanciaEscritorio = (typeof distancia === 'number' && isFinite(distancia))
+    ? Math.max(0, distancia) : distanciaEscritorio;
+  anguloEscritorio = (typeof angulo === 'number' && isFinite(angulo)) ? angulo : anguloEscritorio;
+  if (mudou) {
+    toast(noEscritorio
+      ? 'Você entrou no escritório da Fernanda (CEO): evoluções liberadas no menu Você.'
+      : 'Você saiu do escritório da Fernanda.');
+    if (noEscritorio) tocarSom('clique');
+    if (!$('loja').hidden && painelAtual === 'voce') atualizarLoja();
+  }
+}
+window.JogoCallbacks = { noEscritorio: definirNoEscritorio };
+window.Jogo = { definirNoEscritorio };
+function podeEvoluirPersonagem() { return noEscritorio || escritorioManual; }
+function mostrarFallbackEscritorio() {
+  return !cenaAvisouEscritorio && !podeEvoluirPersonagem() &&
+    (!window.Cena3D || Date.now() - inicioSessao > 90000);
+}
+function nivelEscritorio() {
+  if (construida('campusFernandaCare')) return 4;
+  if (construida('fernandaCare')) return 3;
+  if (construida('expansao') || construida('salaLimpa')) return 2;
+  if (construida('galpao')) return 1;
+  return 0;
+}
 
 /* ---------- estado ---------- */
 let E = estadoNovo();
@@ -307,14 +612,28 @@ function estadoNovo() {
     produtoNivel: 0, pesquisa: null, campanhas: {}, parceriaNivel: 0,
     marketingAte: 0, marketingMult: 1,
     divida: 0, jurosExtra: 0, parcelasAtrasadas: 0,
-    manutentores: [], /* [{especialidade:'eletrica'|'mecanica'|'software', grau:0..4, xp, consertos}] */
+    manutentores: [], /* [{nome, especialidade, grau:0..4, xp, consertos,
+                           equipamentos:{ferramentas,tablet,curso,epi,patinete,maleta},
+                           raridades:{...mesmas chaves, 0..3}}] */
     ordensServico: [], /* OS abertas: [{numero, maquinaId, maquinaNome, tipo, falha, prioridade,
                            abertaEm, status:'aguardando'|'atribuida'|'em atendimento',
                            responsavelIndice (índice em manutentores ou null)}] */
     osHistorico: [], /* OS concluídas (status 'concluida', fechadaEm, resolucao), máx. 30 */
     osProximoNumero: 1,
-    buffRavenaAte: 0, buffRoletaAte: 0,
-    som: true, tutorial: 0, ultimo: Date.now()
+    buffRavenaAte: 0, buffRavenaMult: 1.5, buffRoletaAte: 0,
+    /* v8: equipamentos do jogador (mochila/botas seguem em E.niveis) */
+    jogadorEquip: { luvas: 0, capacete: 0, exoesqueleto: 0, patinete: 0, ceo: 0, veiculo: 0 },
+    /* v8 RPG: Sidney (nível/XP/atributos/talentos/raridades) — fica no prestígio */
+    rpg: { nivel: 1, xp: 0, pontos: 0,
+      atributos: { forca: 0, agilidade: 0, tecnica: 0, carisma: 0 },
+      talentos: {},
+      raridades: { mochila: 0, botas: 0, luvas: 0, capacete: 0,
+        exoesqueleto: 0, patinete: 0, ceo: 0, veiculo: 0 } },
+    historia: { capitulo: 0 }, /* cadeia narrativa (menu Missões) */
+    colecionaveis: {}, /* escritório: troféus/colecionáveis achados */
+    acessibilidade: { fonte: 0, reduzirAnimacoes: false, daltonismo: false },
+    boss: null, proximoBoss: 0, bossesVencidos: 0, /* chefes de evento */
+    som: true, ambiente: false, tutorial: 0, ultimo: Date.now()
   };
 }
 function nivel(id) { return E.niveis[id] || 0; }
@@ -331,7 +650,7 @@ function faseNome() {
 function buffMult() {
   let m = 1;
   const agora = Date.now();
-  if (agora < E.buffRavenaAte) m *= 1.5;
+  if (agora < E.buffRavenaAte) m *= (E.buffRavenaMult || 1.5);
   if (agora < E.buffRoletaAte) m *= 2;
   return m;
 }
@@ -346,7 +665,14 @@ function multEtapas() {
   if (construida('roboEmbalagem')) m += 0.25;
   if (construida('expansao')) m += 0.20;
   if (construida('fernandaCare')) m += 0.50;
-  m += 0.08 * nivel('roboSoldaPlaca') + 0.08 * nivel('roboMontagem') + 0.06 * nivel('testesQualidade');
+  if (construida('centroPD')) m += 0.35;
+  if (construida('planta2')) m += 0.50;
+  if (construida('centroExportacao')) m += 0.40;
+  if (construida('planta3')) m += 0.60;
+  if (construida('campusFernandaCare')) m += 0.80;
+  if (construida('hubGlobal')) m += 1.20;
+  m += 0.08 * nivel('roboSoldaPlaca') + 0.08 * nivel('roboMontagem') + 0.06 * nivel('testesQualidade') +
+    0.10 * nivel('laboratorioPD');
   if (construida('linhaCompleta')) m *= 2;
   return m;
 }
@@ -358,15 +684,23 @@ function valorPeca() {
   return 8 * Math.pow(1.4, nivel('ferramentas')) * multEtapas() *
     (1 + 0.10 * E.prestigio) * (1 + 0.04 * E.reputacao) * produtoMult() *
     (1 + 0.08 * E.parceriaNivel) *
-    (Date.now() < E.marketingAte ? E.marketingMult : 1) * buffMult() * precoEvento;
+    /* v8: uniforme de gerente sênior (id ceo legado) + Carisma + Mãos de Ouro */
+    (1 + 0.04 * nivelJogador('ceo') + 0.01 * atributo('carisma') +
+      0.02 * raridadeJogador('ceo')) * (talento('maosDeOuro') ? 1.10 : 1) *
+    (Date.now() < E.marketingAte ? E.marketingMult : 1) * buffMult() * precoEvento *
+    multEstacaoValor();
 }
-function multAutomacao() { return 1 + 0.35 * nivel('plc'); }
+function multAutomacao() { return 1 + 0.35 * nivel('plc') + 0.25 * nivel('automacaoCampus'); }
 function refugo() {
   let r = 0.12;
   if (construida('salaLimpa')) r = 0.06;
   if (construida('testesQualidade')) r = 0.025;
-  r -= 0.003 * nivel('testesQualidade') + 0.002 * nivel('preventiva');
-  return Math.max(0.005, r);
+  r -= 0.003 * nivel('testesQualidade') + 0.002 * nivel('preventiva') +
+    0.0015 * nivelJogador('capacete') + qualidadeEquipeTotal() +
+    0.002 * nivel('laboratorioPD');
+  if (construida('centroPD')) r -= 0.004;
+  if (talento('olhoClinico')) r *= 0.8;
+  return Math.max(0.003, r);
 }
 function turno() {
   const h = new Date().getHours();
@@ -404,19 +738,32 @@ function pecasPorSegundo() {
     (construida('roboEmbalagem') ? 1.8 : 2.6) / (1 + 0.35 * nivel('roboEmbalagem'))
   ];
   const gargalo = Math.max.apply(null, etapas);
+  const fatorPlantas = 1 + (construida('planta2') ? 0.6 : 0) +
+    (construida('planta3') ? 0.9 : 0) + (construida('campusFernandaCare') ? 1.2 : 0) +
+    (construida('hubGlobal') ? 1.8 : 0);
   return (1 / gargalo) * (1 + 0.15 * nivel('esteiraVel') + 0.25 * nivel('linhaCompleta') +
-    (construida('expansao') ? 0.4 : 0)) * (1 - refugo());
+    (construida('expansao') ? 0.4 : 0)) * fatorPlantas * (1 - refugo());
 }
 function captura() {
   let c = 0;
   if (construida('esteira')) c += 0.45 + 0.03 * nivel('esteiraVel');
   if (construida('roboEmbalagem')) c += 0.35 + 0.03 * nivel('roboEmbalagem');
   if (construida('agv')) c += 0.5 + 0.04 * nivel('agv');
+  if (construida('centroExportacao')) c += 0.10 + 0.01 * nivel('logisticaExportacao');
   return Math.min(1, c);
 }
 function rendaPassivaPorSegundo() {
-  if (!construida('fernandaCare')) return 0;
-  return (12 + 18 * nivel('fernandaCare')) * multAutomacao() *
+  let base = 0;
+  if (construida('fernandaCare')) base += 12 + 18 * nivel('fernandaCare');
+  if (construida('centroPD')) base += 10;
+  if (construida('planta2')) base += 25;
+  if (construida('centroExportacao')) base += 45;
+  if (construida('planta3')) base += 80;
+  if (construida('campusFernandaCare')) base += 140;
+  if (construida('hubGlobal')) base += 240;
+  if (!base) return 0;
+  return base * (1 + 0.15 * nivel('linhaPlanta2') +
+      0.15 * nivel('logisticaExportacao')) * multAutomacao() *
     (1 + 0.10 * E.prestigio) * turno().mult;
 }
 /* Produção teórica líquida/s (HUD e offline; quebras são aproximação). */
@@ -425,7 +772,7 @@ function producaoPorSegundo(ignorarEvento) {
   const multPassiva = ignorarEvento ? 1 : eventoMultPassiva();
   let total = pecasPorSegundo() * valorPeca() * multAutomacao() * captura() * turno().mult * multLinha;
   total += rendaPassivaPorSegundo() * multPassiva;
-  return total;
+  return total * bossMultProducao(); /* chefe ativo atrapalha a planta */
 }
 function producaoLiquidaPorSegundo() {
   return producaoPorSegundo() - Math.max(0, custosPorMinuto()) / 60;
@@ -457,7 +804,7 @@ function tempoTxt(seg) {
   return h ? h + 'h ' + m + 'min' : m + 'min';
 }
 
-/* ---------- save v6 (migra do v5 sem perder progresso) ---------- */
+/* ---------- save v8 (migra da chave v6 da v6/v7 e da v5) ---------- */
 function salvar() {
   E.ultimo = Date.now();
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(E)); } catch (e) { /* segue o jogo */ }
@@ -471,7 +818,8 @@ function migrarManutencaoV5() {
   const treinamento = Math.max(0, Math.min(4, nivel('treinamentoManutentor')));
   const qtdLegado = Math.max(0, nivel('manutentor'));
   while (E.manutentores.length < qtdLegado) {
-    E.manutentores.push({ grau: 0, xp: 0, consertos: 0 });
+    E.manutentores.push({ grau: 0, xp: 0, consertos: 0,
+      equipamentos: equipamentosZerados(), raridades: equipamentosZerados() });
   }
   E.manutentores.forEach((m, i) => {
     if (!ESPECIALIDADES[m.especialidade]) {
@@ -488,13 +836,54 @@ function migrarManutencaoV5() {
   delete E.niveis.manutentor;
   delete E.niveis.treinamentoManutentor;
 }
+/* Campos novos da v8 com default seguro (save antigo ou parcial). */
+function sanitizarV8() {
+  const padrao = estadoNovo();
+  if (!E.jogadorEquip || typeof E.jogadorEquip !== 'object') E.jogadorEquip = {};
+  Object.keys(padrao.jogadorEquip).forEach(k => {
+    E.jogadorEquip[k] = Math.max(0, Math.floor(E.jogadorEquip[k] || 0));
+  });
+  E.jogadorEquip.veiculo = Math.min(2, E.jogadorEquip.veiculo || 0);
+  if (!E.rpg || typeof E.rpg !== 'object') E.rpg = padrao.rpg;
+  E.rpg.nivel = Math.max(1, Math.floor(E.rpg.nivel || 1));
+  E.rpg.xp = Math.max(0, E.rpg.xp || 0);
+  E.rpg.pontos = Math.max(0, Math.floor(E.rpg.pontos || 0));
+  if (!E.rpg.atributos || typeof E.rpg.atributos !== 'object') E.rpg.atributos = {};
+  ATRIBUTOS.forEach(a => {
+    E.rpg.atributos[a.id] = Math.max(0, Math.floor(E.rpg.atributos[a.id] || 0));
+  });
+  if (!E.rpg.talentos || typeof E.rpg.talentos !== 'object') E.rpg.talentos = {};
+  if (!E.rpg.raridades || typeof E.rpg.raridades !== 'object') E.rpg.raridades = {};
+  JOGADOR_EQUIP.forEach(d => {
+    E.rpg.raridades[d.id] = Math.max(0, Math.min(3, Math.floor(E.rpg.raridades[d.id] || 0)));
+  });
+  if (!E.historia || typeof E.historia !== 'object') E.historia = { capitulo: 0 };
+  E.historia.capitulo = Math.max(0, Math.floor(E.historia.capitulo || 0));
+  if (!E.colecionaveis || typeof E.colecionaveis !== 'object') E.colecionaveis = {};
+  if (!E.acessibilidade || typeof E.acessibilidade !== 'object') {
+    E.acessibilidade = { fonte: 0, reduzirAnimacoes: false, daltonismo: false };
+  }
+  E.acessibilidade.fonte = Math.max(0, Math.min(2, Math.floor(E.acessibilidade.fonte || 0)));
+  E.acessibilidade.reduzirAnimacoes = !!E.acessibilidade.reduzirAnimacoes;
+  E.acessibilidade.daltonismo = !!E.acessibilidade.daltonismo;
+  if (E.boss && (typeof E.boss !== 'object' || !(E.boss.hp > 0) ||
+      Date.now() > (E.boss.terminaEm || 0))) E.boss = null;
+  E.bossesVencidos = Math.max(0, Math.floor(E.bossesVencidos || 0));
+  if (typeof E.ambiente !== 'boolean') E.ambiente = false;
+  garantirManutentores(); /* nome/equipamentos/raridades de cada funcionário */
+}
 function carregar() {
   try {
     let cru = localStorage.getItem(SAVE_KEY);
-    let veioDoV5 = false;
-    if (!cru) { /* sem save v6: tenta migrar o v5 */
+    let veioDoV5 = false, veioDeAntigo = false;
+    if (!cru) { /* sem save v8: tenta a chave v6 (v6/v7), depois a v5 */
+      cru = localStorage.getItem(SAVE_KEY_V6);
+      veioDeAntigo = !!cru;
+    }
+    if (!cru) {
       cru = localStorage.getItem(SAVE_KEY_V5);
       veioDoV5 = !!cru;
+      veioDeAntigo = veioDeAntigo || veioDoV5;
     }
     if (!cru) return;
     const salvo = JSON.parse(cru);
@@ -541,10 +930,11 @@ function carregar() {
     if (legado) migrarManutencaoV5();
     garantirManutentores();
     reatribuirFilaOS(); /* especialista livre pega OS aguardando (ex.: após migrar) */
-    E.carregando = Math.min(E.carregando || 0, capacidade(nivel('mochila')));
-    E.chapas = Math.min(E.chapas || 0, capacidade(nivel('mochila')));
+    E.carregando = Math.min(E.carregando || 0, capacidadeTotal());
+    E.chapas = Math.min(E.chapas || 0, capacidadeTotal());
     if (E.evento && Date.now() > E.evento.terminaEm) E.evento = null;
-    if (veioDoV5) salvar(); /* grava já na chave v6; o save v5 fica intacto */
+    sanitizarV8();
+    if (veioDeAntigo) salvar(); /* grava já na chave v8; saves antigos intactos */
   } catch (e) { E = estadoNovo(); }
 }
 function estadoVisual() {
@@ -571,7 +961,33 @@ function estadoVisual() {
     nivelEmpresa: E.nivelEmpresa,
     marketing: Date.now() < E.marketingAte || Object.values(E.campanhas).some(n => n > 0),
     pd: E.produtoNivel > 0 || !!E.pesquisa,
-    manutentores: E.manutentores.map(m => ({ especialidade: m.especialidade, grau: m.grau })),
+    /* v8 contrato com a cena: jogador + equipamentos da equipe */
+    jogador: {
+      mochila: nivel('mochila'), botas: nivel('botas'),
+      luvas: nivelJogador('luvas'), capacete: nivelJogador('capacete'),
+      exoesqueleto: nivelJogador('exoesqueleto'), patinete: nivelJogador('patinete'),
+      ceo: nivelJogador('ceo'), veiculo: nivelJogador('veiculo'),
+      nivel: E.rpg.nivel, xp: Math.floor(E.rpg.xp), pontos: E.rpg.pontos,
+      atributos: Object.assign({}, E.rpg.atributos),
+      talentos: Object.keys(E.rpg.talentos).filter(k => E.rpg.talentos[k]),
+      raridades: Object.assign({}, E.rpg.raridades),
+      raridadeMaxima: Math.max.apply(null, [0].concat(
+        JOGADOR_EQUIP.map(d => raridadeJogador(d.id)))),
+      equipamentos: Object.fromEntries(JOGADOR_EQUIP.map(d =>
+        [d.id, { nivel: nivelJogador(d.id), raridade: raridadeJogador(d.id) }]))
+    },
+    estacao: estacaoAtual().id,
+    escritorio: { nivel: nivelEscritorio(), noEscritorio: podeEvoluirPersonagem() },
+    boss: E.boss ? { tipo: E.boss.tipo, hp: Math.ceil(E.boss.hp),
+      hpMax: E.boss.hpMax, fase: E.boss.fase } : null,
+    manutentores: E.manutentores.map(m => {
+      const mult = multEquipe(m);
+      return { nome: m.nome, especialidade: m.especialidade, grau: m.grau,
+        equipamentos: Object.assign({}, m.equipamentos),
+        raridades: Object.assign({}, m.raridades),
+        multiplicador: mult.velocidade, velocidade: mult.velocidade,
+        qualidade: mult.qualidade, xpMult: mult.xp };
+    }),
     ordensServico: E.ordensServico.map(os => ({
       numero: os.numero, maquinaId: os.maquinaId, tipo: os.tipo,
       prioridade: os.prioridade, responsavelIndice: os.responsavelIndice
@@ -580,37 +996,202 @@ function estadoVisual() {
 }
 function sincronizarCena() { if (window.Cena3D) Cena3D.sincronizar(estadoVisual()); }
 
-/* ---------- som e vibração ---------- */
-let audioCtx = null, ultimoSom = 0;
-function som(freq, duracao, tipo) {
-  if (!E.som) return;
-  const agora = performance.now();
-  if (agora - ultimoSom < 70) return;
-  ultimoSom = agora;
+/* ---------- áudio v8 (WebAudio suave) ----------
+   Nada de onda quadrada estridente: volume baixo, envelope com attack/
+   release macios, filtro passa-baixas, variação de pitch, throttle por
+   tipo e limite de vozes simultâneas. Só toca depois da primeira
+   interação do usuário (autoplay policy). Ambiente de fábrica opcional
+   (ruído filtrado + hum bem baixinho), com toggle próprio. */
+let audioCtx = null, audioLiberado = false, vozesAtivas = 0;
+let masterAudio = null, ambienteNos = null;
+const ultimoSomPorTipo = {};
+function liberarAudio() {
+  audioLiberado = true;
+  garantirAudio();
+  atualizarAmbiente();
+}
+window.addEventListener('pointerdown', liberarAudio, { once: true });
+window.addEventListener('keydown', liberarAudio, { once: true });
+function garantirAudio() {
+  if (!E.som || !audioLiberado) return null;
   try {
-    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-    const osc = audioCtx.createOscillator();
-    const ganho = audioCtx.createGain();
-    osc.type = tipo || 'sine';
-    osc.frequency.value = freq;
-    ganho.gain.setValueAtTime(0.12, audioCtx.currentTime);
-    ganho.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duracao);
-    osc.connect(ganho).connect(audioCtx.destination);
-    osc.start();
-    osc.stop(audioCtx.currentTime + duracao);
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!audioCtx) {
+      audioCtx = new AC();
+      masterAudio = audioCtx.createGain();
+      masterAudio.gain.value = 0.85;
+      const filtro = audioCtx.createBiquadFilter();
+      filtro.type = 'lowpass';
+      filtro.frequency.value = 3400;
+      masterAudio.connect(filtro);
+      filtro.connect(audioCtx.destination);
+    }
+    if (audioCtx.state === 'suspended' && audioCtx.resume) audioCtx.resume();
+    return audioCtx;
+  } catch (e) { return null; }
+}
+function nota(freq, opcoes) {
+  const o = opcoes || {};
+  const ctx = garantirAudio();
+  if (!ctx || vozesAtivas >= 6) return;
+  try {
+    const dur = o.duracao || 0.18;
+    const inicio = ctx.currentTime + (o.atraso || 0);
+    const osc = ctx.createOscillator();
+    const ganho = ctx.createGain();
+    osc.type = o.tipo === 'square' ? 'triangle' : (o.tipo || 'sine');
+    const variacao = 1 + (Math.random() - 0.5) * 0.03; /* pitch nunca idêntico */
+    osc.frequency.setValueAtTime(freq * variacao, inicio);
+    if (o.deslizaPara) {
+      osc.frequency.exponentialRampToValueAtTime(
+        Math.max(40, o.deslizaPara * variacao), inicio + dur);
+    }
+    const pico = Math.min(0.09, o.ganho || 0.045);
+    ganho.gain.setValueAtTime(0.0001, inicio);
+    ganho.gain.exponentialRampToValueAtTime(pico, inicio + 0.014); /* attack macio */
+    ganho.gain.exponentialRampToValueAtTime(0.0001, inicio + dur); /* release suave */
+    osc.connect(ganho);
+    ganho.connect(masterAudio || ctx.destination);
+    vozesAtivas++;
+    osc.onended = () => { vozesAtivas = Math.max(0, vozesAtivas - 1); };
+    osc.start(inicio);
+    osc.stop(inicio + dur + 0.05);
   } catch (e) { /* sem áudio, sem problema */ }
 }
-function alarme() {
-  if (!E.som) return;
-  [0, 220, 440].forEach((atraso, i) =>
-    setTimeout(() => som(i % 2 ? 660 : 880, 0.18, 'square'), atraso));
+function ruidoSuave(duracao, ganhoPico, freqFiltro, atraso) {
+  const ctx = garantirAudio();
+  if (!ctx || vozesAtivas >= 6) return;
+  try {
+    const amostras = Math.max(1, Math.floor(ctx.sampleRate * duracao));
+    const buffer = ctx.createBuffer(1, amostras, ctx.sampleRate);
+    const dados = buffer.getChannelData(0);
+    let ultimo = 0;
+    for (let i = 0; i < amostras; i++) { /* ruído rosado aproximado */
+      const branco = Math.random() * 2 - 1;
+      ultimo = (ultimo + 0.04 * branco) / 1.04;
+      dados[i] = ultimo * 3.2;
+    }
+    const fonte = ctx.createBufferSource();
+    fonte.buffer = buffer;
+    const filtro = ctx.createBiquadFilter();
+    filtro.type = 'lowpass';
+    filtro.frequency.value = freqFiltro || 700;
+    const ganho = ctx.createGain();
+    const inicio = ctx.currentTime + (atraso || 0);
+    ganho.gain.setValueAtTime(0.0001, inicio);
+    ganho.gain.exponentialRampToValueAtTime(Math.min(0.07, ganhoPico || 0.035), inicio + 0.02);
+    ganho.gain.exponentialRampToValueAtTime(0.0001, inicio + duracao);
+    fonte.connect(filtro); filtro.connect(ganho);
+    ganho.connect(masterAudio || ctx.destination);
+    vozesAtivas++;
+    fonte.onended = () => { vozesAtivas = Math.max(0, vozesAtivas - 1); };
+    fonte.start(inicio);
+  } catch (e) { /* sem áudio, sem problema */ }
+}
+const THROTTLE_SOM = { pop: 70, moeda: 160, clique: 50, erro: 350,
+  alarme: 2500, comprar: 180, equipar: 180, promover: 250, construir: 400,
+  conquista: 500, generico: 70 };
+function tocarSom(nome) {
+  if (!E.som || !audioLiberado) return;
+  const agora = performance.now();
+  const espera = THROTTLE_SOM[nome] || 90;
+  if (agora - (ultimoSomPorTipo[nome] || 0) < espera) return;
+  ultimoSomPorTipo[nome] = agora;
+  switch (nome) {
+    case 'pop': /* pegar: pop macio */
+      nota(520, { duracao: 0.11, ganho: 0.04, deslizaPara: 760 });
+      break;
+    case 'moeda': /* vender: moedinhas suaves */
+      nota(1180, { duracao: 0.12, ganho: 0.032 });
+      nota(1560, { duracao: 0.16, ganho: 0.028, atraso: 0.055 });
+      break;
+    case 'construir': /* martelada abafada + brilho */
+      ruidoSuave(0.16, 0.055, 420);
+      nota(196, { duracao: 0.2, ganho: 0.05, deslizaPara: 130 });
+      nota(1046, { duracao: 0.22, ganho: 0.024, atraso: 0.12 });
+      break;
+    case 'conquista': /* arpejo curto e agradável */
+      [659, 880, 1175].forEach((f, i) =>
+        nota(f, { duracao: 0.24, ganho: 0.038, atraso: i * 0.085 }));
+      break;
+    case 'clique':
+      nota(840, { duracao: 0.055, ganho: 0.02, tipo: 'triangle' });
+      break;
+    case 'erro': /* tom baixo gentil, nunca estridente */
+      nota(220, { duracao: 0.22, ganho: 0.038, deslizaPara: 165 });
+      break;
+    case 'alarme': /* quebra: dois bips discretos */
+      nota(494, { duracao: 0.16, ganho: 0.032, tipo: 'triangle' });
+      nota(415, { duracao: 0.2, ganho: 0.032, tipo: 'triangle', atraso: 0.19 });
+      break;
+    case 'comprar':
+      nota(784, { duracao: 0.14, ganho: 0.036 });
+      nota(1046, { duracao: 0.18, ganho: 0.03, atraso: 0.06 });
+      break;
+    case 'equipar':
+      nota(659, { duracao: 0.13, ganho: 0.034, tipo: 'triangle' });
+      nota(988, { duracao: 0.18, ganho: 0.03, atraso: 0.07 });
+      break;
+    case 'promover':
+      [587, 784, 1046].forEach((f, i) =>
+        nota(f, { duracao: 0.22, ganho: 0.036, atraso: i * 0.08 }));
+      break;
+    default:
+      nota(660, { duracao: 0.14, ganho: 0.032 });
+  }
+}
+/* Legado: chamadas antigas som(freq, dur, tipo) viram notas suaves. */
+function som(freq, duracao, tipo) {
+  if (!E.som || !audioLiberado) return;
+  const agora = performance.now();
+  if (agora - (ultimoSomPorTipo.generico || 0) < THROTTLE_SOM.generico) return;
+  ultimoSomPorTipo.generico = agora;
+  nota(freq, { duracao: Math.min(0.35, duracao || 0.15), ganho: 0.034,
+    tipo: tipo === 'square' ? 'triangle' : tipo });
+}
+function alarme() { tocarSom('alarme'); }
+/* Ambiente de fábrica bem baixinho (toggle separado, desligado por padrão). */
+function atualizarAmbiente() {
+  try {
+    const ctx = (E.som && E.ambiente && audioLiberado) ? garantirAudio() : null;
+    if (!ctx) {
+      if (ambienteNos) {
+        ambienteNos.forEach(no => { try { no.stop(); } catch (e) {} });
+        ambienteNos = null;
+      }
+      return;
+    }
+    if (ambienteNos) return;
+    const amostras = ctx.sampleRate * 2;
+    const buffer = ctx.createBuffer(1, amostras, ctx.sampleRate);
+    const dados = buffer.getChannelData(0);
+    let ultimo = 0;
+    for (let i = 0; i < amostras; i++) {
+      ultimo = (ultimo + 0.03 * (Math.random() * 2 - 1)) / 1.03;
+      dados[i] = ultimo * 2.6;
+    }
+    const fonte = ctx.createBufferSource();
+    fonte.buffer = buffer; fonte.loop = true;
+    const filtro = ctx.createBiquadFilter();
+    filtro.type = 'lowpass'; filtro.frequency.value = 320;
+    const ganho = ctx.createGain(); ganho.gain.value = 0.016;
+    fonte.connect(filtro); filtro.connect(ganho);
+    ganho.connect(masterAudio || ctx.destination);
+    const hum = ctx.createOscillator();
+    hum.type = 'sine'; hum.frequency.value = 50;
+    const ganhoHum = ctx.createGain(); ganhoHum.gain.value = 0.004;
+    hum.connect(ganhoHum); ganhoHum.connect(masterAudio || ctx.destination);
+    fonte.start(); hum.start();
+    ambienteNos = [fonte, hum];
+  } catch (e) { ambienteNos = null; }
 }
 function vibrar(ms) { if (navigator.vibrate) navigator.vibrate(ms); }
 
 /* ---------- HUD ---------- */
 function atualizarHUD() {
   $('hud-grana').innerHTML = iconeSVG('moeda') + ' ' + granaTxt(E.grana);
-  const cap = capacidade(nivel('mochila'));
+  const cap = capacidadeTotal();
   const hudCarregando = $('hud-carregando');
   hudCarregando.innerHTML = iconeSVG('componente') + ' ' + E.chapas + '/' + cap +
     ' · ' + iconeSVG('engrenagem') + ' ' + E.carregando + '/' + cap;
@@ -621,7 +1202,7 @@ function atualizarHUD() {
     : granaTxt(producaoLiquidaPorSegundo() * 60) + '/min');
   const prox = proximaConstrucao();
   $('hud-fase').innerHTML = iconeSVG('construcao') + ' ' + (prox
-    ? 'Próxima obra: ' + prox.nome + ' · ' + granaTxt(Math.min(E.grana, prox.custo)) + '/' + formatar(prox.custo)
+    ? 'Próxima obra: ' + prox.nome + ' · ' + granaTxt(Math.min(E.grana, custoObra(prox))) + '/' + formatar(custoObra(prox))
     : 'Planta Fernanda Care completa!');
   $('hud-fase').title = faseNome();
   const missao = MISSOES[E.missaoAtual];
@@ -656,14 +1237,33 @@ function atualizarHUD() {
   /* destaque discreto no menu: obra pagável -> Construir; melhoria -> Upgrades */
   const btnConstruir = document.querySelector('.menu-btn[data-secao="construir"]');
   const btnUpgrades = document.querySelector('.menu-btn[data-secao="upgrades"]');
-  if (btnConstruir) btnConstruir.classList.toggle('tem-compra', !!(prox && E.grana >= prox.custo));
+  if (btnConstruir) btnConstruir.classList.toggle('tem-compra', !!(prox && E.grana >= custoObra(prox)));
   if (btnUpgrades) btnUpgrades.classList.toggle('tem-compra',
     MELHORIAS.some(m => melhoriaLiberada(m) && nivel(m.id) < m.max && E.grana >= custoDe(m)));
+  const btnVoce = document.querySelector('.menu-btn[data-secao="voce"]');
+  if (btnVoce) btnVoce.classList.toggle('tem-compra', E.rpg.pontos > 0);
+  atualizarBossHUD();
+  atualizarMetaHUD();
   if (!$('loja').hidden) atualizarLoja();
+}
+function proximaMeta() {
+  if (E.boss) return { texto: BOSSES[E.boss.tipo].nome + ' ativa', falta: 0 };
+  const prox = proximaConstrucao();
+  if (prox) return { texto: prox.nome, falta: Math.max(0, custoObra(prox) - E.grana) };
+  const cap = HISTORIA[E.historia.capitulo];
+  if (cap) return { texto: cap.titulo, falta: 0 };
+  return { texto: 'Hub global completo', falta: 0 };
+}
+function atualizarMetaHUD() {
+  const el = $('hud-meta');
+  if (!el) return;
+  const meta = proximaMeta();
+  el.innerHTML = iconeSVG('alvo') + ' Meta: ' + meta.texto +
+    (meta.falta > 0 ? ' · faltam ' + granaTxt(meta.falta) : ' · pronta!');
 }
 function atualizarBuffHUD() {
   const agora = Date.now(), partes = [];
-  if (agora < E.buffRavenaAte) partes.push(iconeSVG('pata') + ' Ravena +50% (' + Math.ceil((E.buffRavenaAte - agora) / 1000) + 's)');
+  if (agora < E.buffRavenaAte) partes.push(iconeSVG('pata') + ' Ravena +' + Math.round(((E.buffRavenaMult || 1.5) - 1) * 100) + '% (' + Math.ceil((E.buffRavenaAte - agora) / 1000) + 's)');
   if (agora < E.buffRoletaAte) partes.push(iconeSVG('roleta') + ' Sorte x2 (' + Math.ceil((E.buffRoletaAte - agora) / 1000) + 's)');
   $('hud-buff').hidden = !partes.length;
   $('hud-buff').innerHTML = partes.join(' · ');
@@ -801,7 +1401,7 @@ $('recompensa-coletar').addEventListener('click', () => {
   if (r) {
     if (r.grana) { E.grana += r.grana; E.totalGanho += r.grana; E.totalGanhoCiclo += r.grana; }
     if (r.pecas) {
-      const cabe = Math.max(0, capacidade(nivel('mochila')) - E.carregando);
+      const cabe = Math.max(0, capacidadeTotal() - E.carregando);
       const entram = Math.min(cabe, r.pecas);
       E.carregando += entram;
       const sobra = r.pecas - entram;
@@ -809,6 +1409,10 @@ $('recompensa-coletar').addEventListener('click', () => {
     }
     if (r.buffMin) E.buffRoletaAte = Math.max(Date.now(), E.buffRoletaAte) + r.buffMin * 60000;
     if (r.xp) ganharXP(r.xp);
+    if (r.raridadeDrop && Math.random() < r.raridadeDrop) {
+      const drop = sortearRaridade();
+      if (drop) setTimeout(() => toast('Drop de raridade: ' + drop), 600);
+    }
     flutuante(r.grana ? '+' + granaTxt(r.grana) : 'Coletado!');
     som(880, 0.14); setTimeout(() => som(1320, 0.2), 90);
     vibrar(50);
@@ -841,7 +1445,12 @@ const MISSOES = [
   { nome: 'AGV na pista', desc: 'Construa o AGV autônomo', alvo: 1, recompensa: 2800, progresso: () => construida('agv') ? 1 : 0 },
   { nome: 'Expandir', desc: 'Construa a Expansão da planta', alvo: 1, recompensa: 4000, progresso: () => construida('expansao') ? 1 : 0 },
   { nome: 'Linha completa', desc: 'Construa a Linha completa (valor dobra)', alvo: 1, recompensa: 6000, progresso: () => construida('linhaCompleta') ? 1 : 0 },
-  { nome: 'Planta Fernanda Care', desc: 'Construa a planta Fernanda Care', alvo: 1, recompensa: 12000, progresso: () => construida('fernandaCare') ? 1 : 0 }
+  { nome: 'Planta Fernanda Care', desc: 'Construa a planta Fernanda Care', alvo: 1, recompensa: 12000, progresso: () => construida('fernandaCare') ? 1 : 0 },
+  { nome: 'Centro de P&D', desc: 'Construa o Centro de P&D', alvo: 1, recompensa: 60000, progresso: () => construida('centroPD') ? 1 : 0 },
+  { nome: 'Segunda planta', desc: 'Construa a Planta 2', alvo: 1, recompensa: 120000, progresso: () => construida('planta2') ? 1 : 0 },
+  { nome: 'Exportando cuidado', desc: 'Construa o Centro de exportação', alvo: 1, recompensa: 250000, progresso: () => construida('centroExportacao') ? 1 : 0 },
+  { nome: 'Campus Fernanda Care', desc: 'Construa o Campus Fernanda Care', alvo: 1, recompensa: 800000, progresso: () => construida('campusFernandaCare') ? 1 : 0 },
+  { nome: 'Hub global', desc: 'Construa o Hub global Fernanda Care', alvo: 1, recompensa: 2000000, progresso: () => construida('hubGlobal') ? 1 : 0 }
 ];
 function verificarMissoes() {
   let avancou = false;
@@ -851,8 +1460,9 @@ function verificarMissoes() {
     E.totalGanho += m.recompensa; E.totalGanhoCiclo += m.recompensa;
     toast('Missão cumprida: ' + m.nome + ' · +' + granaTxt(m.recompensa));
     flutuante('+' + granaTxt(m.recompensa));
-    som(659, 0.12); setTimeout(() => som(988, 0.2), 100);
+    tocarSom('conquista');
     ganharXP(30);
+    ganharXPSidney(25);
     avancou = true;
   }
   if (avancou) salvar();
@@ -882,7 +1492,14 @@ const CONQUISTAS = [
   { id: 'produtoPremium', tier: 'trofeu', nome: 'Linha premium', desc: 'Pesquisar a linha premium Fernanda Care', ok: () => E.produtoNivel >= 4 },
   { id: 'marketing1', tier: 'bronze', nome: 'Marca conhecida', desc: 'Comprar uma campanha de marketing', ok: () => Object.values(E.campanhas).some(n => n > 0) },
   { id: 'engenheiroManutencao', tier: 'trofeu', nome: 'Engenheiro de Manutenção', desc: 'Promover um manutentor ao grau máximo', ok: () => E.manutentores.some(m => m.grau >= 4) },
-  { id: 'prestigio1', tier: 'trofeu', nome: 'Nova planta', desc: 'Fazer o primeiro prestígio', ok: () => E.prestigios >= 1 }
+  { id: 'prestigio1', tier: 'trofeu', nome: 'Nova planta', desc: 'Fazer o primeiro prestígio', ok: () => E.prestigios >= 1 },
+  { id: 'centroPDok', tier: 'ouro', nome: 'Pesquisa própria', desc: 'Construir o Centro de P&D', ok: () => construida('centroPD') },
+  { id: 'campusOk', tier: 'trofeu', nome: 'Campus Fernanda Care', desc: 'Construir o Campus', ok: () => construida('campusFernandaCare') },
+  { id: 'boss1', tier: 'ouro', nome: 'Auditoria vencida', desc: 'Vencer 1 chefe de evento', ok: () => E.bossesVencidos >= 1 },
+  { id: 'sidney10', tier: 'ouro', nome: 'Sidney nível 10', desc: 'Chegar ao nível 10 do personagem', ok: () => E.rpg.nivel >= 10 },
+  { id: 'lendario1', tier: 'trofeu', nome: 'Item lendário', desc: 'Ter um equipamento lendário', ok: () =>
+    JOGADOR_EQUIP.some(d => raridadeJogador(d.id) >= 3) ||
+    E.manutentores.some(m => EQUIP_EQUIPE.some(d => raridadeEquipe(m, d.id) >= 3)) }
 ];
 function verificarConquistas() {
   CONQUISTAS.forEach(c => {
@@ -908,7 +1525,7 @@ function verificarBaus() {
       E.bausColetados[b.pecas] = true;
       enfileirarRecompensa({ icone: 'bau', titulo: 'Baú de produção!',
         texto: b.pecas.toLocaleString('pt-BR') + ' produtos vendidos para as clínicas.',
-        grana: b.grana, xp: 40 });
+        grana: b.grana, xp: 40, raridadeDrop: 0.6 });
       if (window.Cena3D && Cena3D.eventoVisual) Cena3D.eventoVisual('bau', true);
     }
   });
@@ -980,6 +1597,7 @@ function posEvento() {
   verificarDiarias();
   verificarConquistas();
   verificarBaus();
+  verificarColecionaveis();
 }
 
 /* ---------- pedido urgente de clínica (paga dobrado + roleta) ---------- */
@@ -988,7 +1606,7 @@ function agendarPedidoUrgente(minSeg, maxSeg) {
 }
 function iniciarPedidoUrgente() {
   const porMinuto = pecasPorSegundo() * 60 * captura();
-  const alvo = Math.max(10, Math.min(120, Math.round(porMinuto * 1.5) + capacidade(nivel('mochila')) * 2));
+  const alvo = Math.max(10, Math.min(120, Math.round(porMinuto * 1.5) + capacidadeTotal() * 2));
   E.evento = { alvo, entregues: 0, terminaEm: Date.now() + 120000 };
   toast('Pedido urgente de clínica! Venda ' + alvo + ' produtos em 2 min — pagando DOBRADO!');
   alarme();
@@ -1005,13 +1623,13 @@ function encerrarPedidoUrgente(cumpriu) {
     const sorte = Math.random();
     const premio = sorte < 0.45
       ? { grana: Math.round(valorPeca() * 25 + 200) }
-      : sorte < 0.75 ? { buffMin: 3 } : { pecas: capacidade(nivel('mochila')) };
-    enfileirarRecompensa(Object.assign({ icone: 'roleta', roleta: true,
+      : sorte < 0.75 ? { buffMin: 3 } : { pecas: capacidadeTotal() };
+    enfileirarRecompensa(Object.assign({ icone: 'roleta', roleta: true, raridadeDrop: 0.4,
       titulo: 'Pedido urgente entregue!',
       texto: 'A clínica agradeceu — e mandou um prêmio surpresa. Gira a roleta!' }, premio));
     ganharXP(40);
   } else {
-    toast('⏰ O pedido urgente expirou. A clínica vai esperar a próxima.');
+    toast('O pedido urgente expirou. A clínica vai esperar a próxima.');
   }
   posEvento();
   atualizarHUD();
@@ -1298,6 +1916,7 @@ function fecharOS(idNome, resolucao) {
 function nomeManutentor(indice) {
   const m = E.manutentores[indice];
   if (!m) return '—';
+  if (m.nome) return m.nome;
   const esp = especialidadeInfo(m.especialidade);
   const posicao = E.manutentores.slice(0, indice + 1)
     .filter(x => x.especialidade === m.especialidade).length;
@@ -1311,20 +1930,25 @@ function tempoAbertaTxt(desde) {
 }
 const hooks = {
   tentarPegarChapa() {
-    if (E.chapas >= capacidade(nivel('mochila'))) {
+    if (E.chapas >= capacidadeTotal()) {
       const agora = Date.now();
       if (agora - avisoMochilaCheia > 2500) {
         avisoMochilaCheia = agora;
         toast(construida('alimentador')
           ? 'Cheio de componentes!'
           : 'Cheio de componentes! Leve pra ' + (construida('injetora') ? 'INJETORA' : 'BANCADA'));
-        som(220, 0.15, 'square');
+        tocarSom('erro');
       }
       return -1;
     }
     E.chapas++;
     E.totalComponentes++;
-    som(520 + E.chapas * 50, 0.09, 'triangle');
+    /* luvas de precisão + Técnica: chance de pegar +1 extra de uma vez */
+    const chanceExtra = Math.min(0.6, 0.08 * nivelJogador('luvas') + 0.01 * atributo('tecnica'));
+    if (Math.random() < chanceExtra && E.chapas < capacidadeTotal()) {
+      E.chapas++; E.totalComponentes++;
+    }
+    tocarSom('pop');
     vibrar(14);
     avancarTutorial(1);
     posEvento();
@@ -1336,7 +1960,7 @@ const hooks = {
     const qtd = Math.min(E.chapas, maximo);
     if (qtd <= 0) return 0;
     E.chapas -= qtd;
-    som(340, 0.16, 'square');
+    tocarSom('pop');
     setTimeout(() => som(680, 0.14, 'triangle'), 110);
     vibrar(35);
     avancarTutorial(2);
@@ -1345,17 +1969,19 @@ const hooks = {
     return qtd;
   },
   tentarPegar() {
-    if (E.carregando >= capacidade(nivel('mochila'))) {
+    if (E.carregando >= capacidadeTotal()) {
       const agora = Date.now();
       if (agora - avisoMochilaCheia > 2500) {
         avisoMochilaCheia = agora;
         toast('Cheio de produtos! Leve pra mesinha de VENDA');
-        som(220, 0.15, 'square');
+        tocarSom('erro');
       }
       return -1;
     }
     E.carregando++;
-    som(660 + E.carregando * 60, 0.1);
+    const chanceExtraP = Math.min(0.6, 0.08 * nivelJogador('luvas') + 0.01 * atributo('tecnica'));
+    if (Math.random() < chanceExtraP && E.carregando < capacidadeTotal()) E.carregando++;
+    tocarSom('pop');
     vibrar(18);
     avancarTutorial(3);
     atualizarHUD();
@@ -1365,16 +1991,20 @@ const hooks = {
   venderCarregadas() {
     if (E.carregando <= 0) return { qtd: 0, total: 0 };
     const qtd = E.carregando;
-    const total = qtd * valorPeca() * (E.evento ? 2 : 1);
+    const total = qtd * valorPeca() * (E.evento ? 2 : 1) *
+      (1 + 0.03 * nivelJogador('patinete') + 0.01 * atributo('forca') +
+        0.10 * nivelJogador('veiculo'));
     E.carregando = 0;
     E.grana += total;
     E.totalGanho += total; E.totalGanhoCiclo += total;
     E.totalPecas += qtd;
     flutuante('+' + granaTxt(total));
-    som(880, 0.14); setTimeout(() => som(1320, 0.18), 90);
+    tocarSom('moeda');
     vibrar(45);
     avancarTutorial(3);
     ganharXP(qtd);
+    ganharXPSidney(qtd);
+    danificarBoss(qtd * 3);
     registrarVendaEvento(qtd);
     posEvento();
     atualizarHUD();
@@ -1392,6 +2022,8 @@ const hooks = {
       flutuante('+' + granaTxt(total), true);
     }
     ganharXP(pecas);
+    ganharXPSidney(pecas * 0.2);
+    danificarBoss(pecas * 0.3);
     registrarVendaEvento(pecas);
     posEvento();
     atualizarHUD();
@@ -1438,6 +2070,8 @@ const hooks = {
       if (alvo != null) creditarConsertoManutentor(alvo);
       else if (!os) creditarConsertoManutentor(); /* cena antiga, sem OS: comportamento v5 */
     }
+    if (!porManutentor) ganharXPSidney(20 * (talento('engenheiroChefe') ? 2 : 1));
+    danificarBoss(30);
     fecharOS(idNome, viaPuzzle ? 'puzzle' : porManutentor ? 'manutentor' : 'jogador');
     atualizarAlertaQuebra();
     toast(nomeMaquina(idNome) + ' consertada e rodando de novo!' +
@@ -1477,23 +2111,36 @@ const hooks = {
     salvar();
     abrirPuzzle(idNome, os);
   },
-  ravenaBonus() {
+  /* dormindo=true (a cena avisa via JogoCallbacks.carinhoRavena(dormindo)
+     ou hooks.ravenaBonus(dormindo)): bônus menor, sem acordar a mascote */
+  ravenaBonus(dormindo) {
     E.carinhos++;
-    E.buffRavenaAte = Math.max(Date.now(), E.buffRavenaAte) + 120000;
-    toast('Carinho na Ravena! +50% no valor dos produtos por 2 min');
-    flutuante('+50%');
+    const mult = dormindo ? 1.2 : 1.5;
+    const duracaoSeg = dormindo ? 90 : 120;
+    E.buffRavenaMult = mult;
+    E.buffRavenaAte = Math.max(Date.now(), E.buffRavenaAte) + duracaoSeg * 1000;
+    toast(dormindo
+      ? 'Ela está dormindo... carinho bem de leve: +20% no valor por 90s (bônus menor).'
+      : 'Carinho na Ravena! +50% no valor dos produtos por 2 min');
+    flutuante('+' + Math.round((mult - 1) * 100) + '%');
     som(988, 0.12); setTimeout(() => som(1319, 0.18), 100);
     vibrar(40);
     ganharXP(10);
     posEvento();
     atualizarHUD();
     salvar();
-    return { mult: 1.5, duracaoSeg: 120 };
+    return { mult, duracaoSeg, dormindo: !!dormindo };
   },
   eventoResolvido(tipo) {
     if (E.eventoAleatorio && E.eventoAleatorio.tipo === tipo) encerrarEventoAleatorio(true);
   }
 };
+
+/* Callbacks que a cena pode chamar (contrato documentado no README):
+   JogoCallbacks.noEscritorio(dentro, distancia, angulo) e
+   JogoCallbacks.carinhoRavena(dormindo). */
+window.JogoCallbacks.carinhoRavena = dormindo => hooks.ravenaBonus(!!dormindo);
+window.Jogo.carinhoRavena = window.JogoCallbacks.carinhoRavena;
 
 /* ---------- loja ---------- */
 function custoDe(m) { return Math.ceil(m.custo * Math.pow(m.crescimento, nivel(m.id))); }
@@ -1504,7 +2151,7 @@ function melhoriaLiberada(m) {
 }
 function chipsPrestigio() {
   if (!construida('fernandaCare') && E.totalGanhoCiclo < 60000) return 0;
-  return Math.max(1, Math.floor(Math.sqrt(E.totalGanhoCiclo / 8000)));
+  return Math.min(25, Math.max(1, Math.floor(Math.sqrt(E.totalGanhoCiclo / 8000)))); /* teto anti-explosão */
 }
 
 function montarLoja() { atualizarLoja(); }
@@ -1514,7 +2161,7 @@ function atualizarLoja() {
   sec.innerHTML = '';
   const prox = proximaConstrucao();
   if (prox) {
-    const pct = Math.min(100, E.grana / prox.custo * 100);
+    const pct = Math.min(100, E.grana / custoObra(prox) * 100);
     const card = document.createElement('div');
     card.className = 'item destaque';
     card.innerHTML =
@@ -1523,11 +2170,11 @@ function atualizarLoja() {
       '<div class="desc">' + prox.desc + '</div>' +
       '<div class="desc">' + iconeSVG('raio') + ' ' + prox.energia + '/min · ' + iconeSVG('equipe') + ' +' + prox.operadores + ' operador(es)</div>' +
       '<div class="progresso"><div style="width:' + pct + '%"></div></div>' +
-      '<div class="desc">' + granaTxt(Math.min(E.grana, prox.custo)) + ' / ' + granaTxt(prox.custo) + '</div></div>';
+      '<div class="desc">' + granaTxt(Math.min(E.grana, custoObra(prox))) + ' / ' + granaTxt(custoObra(prox)) + '</div></div>';
     const btn = document.createElement('button');
     btn.className = 'comprar';
-    btn.textContent = 'Construir\n' + granaTxt(prox.custo);
-    btn.disabled = E.grana < prox.custo;
+    btn.textContent = 'Construir\n' + granaTxt(custoObra(prox));
+    btn.disabled = E.grana < custoObra(prox);
     btn.addEventListener('click', () => construirObra(prox));
     card.appendChild(btn);
     sec.appendChild(card);
@@ -1614,6 +2261,7 @@ function atualizarLoja() {
       const custo = custoDe(m);
       btn.textContent = 'Comprar\n' + granaTxt(custo);
       btn.disabled = E.grana < custo;
+      if (E.grana >= custo) btn.classList.add('pode-comprar');
       btn.addEventListener('click', () => comprarMelhoria(m));
     }
     item.appendChild(btn);
@@ -1624,6 +2272,10 @@ function atualizarLoja() {
   renderFinais();
   renderOS();
   renderEquipe();
+  renderVoce();
+  renderHistoria();
+  renderEscritorio();
+  renderMapa();
 
   /* --- missões / diárias / conquistas --- */
   const missao = MISSOES[E.missaoAtual];
@@ -1688,6 +2340,11 @@ function atualizarLoja() {
           GRAUS_MANUTENTOR[m.grau].nome).join(', ')
       : 'ninguém contratado'],
     [iconeSVG('banco') + ' Dívida', E.divida > 0 ? granaTxt(E.divida) : 'nenhuma'],
+    [iconeSVG('voce') + ' Sidney', 'nível ' + E.rpg.nivel + ' · ' + E.rpg.pontos + ' ponto(s) · ' +
+      ATRIBUTOS.map(a => a.nome + ' ' + atributo(a.id)).join(', ')],
+    [iconeSVG('chefe') + ' Chefes vencidos', E.bossesVencidos],
+    [iconeSVG('historia') + ' História', 'capítulo ' + Math.min(E.historia.capitulo + 1, HISTORIA.length) + '/' + HISTORIA.length],
+    [iconeSVG('sol') + ' Estação', estacaoAtual().nome],
     [iconeSVG('diamante') + ' Prestígios', E.prestigios + ' (' + E.prestigio + ' chips, +' + E.prestigio * 10 + '%)']
   ];
   $('estatisticas').innerHTML = linhas.map(l =>
@@ -1699,7 +2356,7 @@ function atualizarLoja() {
     '<div class="item"><div class="icone">' + iconeSVG('diamante') + '</div><div class="info">' +
     '<div class="nome">Nova planta ' + (E.prestigio ? '· ' + E.prestigio + ' chips (+' + E.prestigio * 10 + '%)' : '') + '</div>' +
     '<div class="desc">' + (chips > 0
-      ? 'Resetar construções e melhorias por <b>' + chips + ' chip(s)</b> permanentes (+10% valor e produção cada). Conquistas, nível e estatísticas ficam.'
+      ? 'Resetar construções e melhorias por <b>' + chips + ' chip(s)</b> permanentes (+10% valor e produção cada). Conquistas, nível, Sidney (RPG) e estatísticas ficam. Bônus: 1º prestígio −10% nas obras; 2º começa com eletricista+mecânico; 3º offline até 12h; 4º −20% nas obras e mochila/botas de largada.'
       : 'Disponível após a planta Fernanda Care (ou ' + granaTxt(60000) + ' ganhos no ciclo). Chips dão +10% permanente cada.') +
     '</div></div></div>';
   if (chips > 0) {
@@ -1712,16 +2369,18 @@ function atualizarLoja() {
 }
 function construirObra(obra) {
   const prox = proximaConstrucao();
-  if (!prox || prox.id !== obra.id || E.grana < obra.custo) return;
-  E.grana -= obra.custo;
+  if (!prox || prox.id !== obra.id || E.grana < custoObra(obra)) return;
+  E.grana -= custoObra(obra);
   E.construcoes[obra.id] = true;
   E.totalConstrucoes++;
   E.totalCompras++;
-  som(392, 0.14); setTimeout(() => som(587, 0.14), 110); setTimeout(() => som(880, 0.24), 220);
+  tocarSom('construir');
+  feedbackCompra('-' + granaTxt(custoObra(obra)));
   vibrar(80);
   toast(obra.nome + ' construído! Olha a obra no terreno');
   avancarTutorial(4);
   ganharXP(50 + Math.round(obra.custo / 20));
+  ganharXPSidney(30 + Math.round(obra.custo / 200));
   if (window.Cena3D && Cena3D.construir) Cena3D.construir(obra.id, estadoVisual());
   else sincronizarCena();
   posEvento();
@@ -1735,10 +2394,12 @@ function comprarMelhoria(m) {
   E.niveis[m.id] = nivel(m.id) + 1;
   const especialidade = ESPECIALIDADE_POR_MELHORIA[m.id];
   if (especialidade) {
-    E.manutentores.push({ especialidade, grau: 0, xp: 0, consertos: 0 });
+    E.manutentores.push({ especialidade, grau: 0, xp: 0, consertos: 0,
+      equipamentos: equipamentosZerados(), raridades: equipamentosZerados() });
   }
   E.totalCompras++;
-  som(523, 0.12); setTimeout(() => som(784, 0.12), 90); setTimeout(() => som(1046, 0.2), 180);
+  tocarSom(especialidade ? 'promover' : 'comprar');
+  feedbackCompra('-' + granaTxt(custo));
   vibrar(60);
   /* contratado novo já pega OS aguardando da área dele */
   const assumidas = especialidade ? reatribuirFilaOS() : [];
@@ -1746,8 +2407,110 @@ function comprarMelhoria(m) {
     (assumidas.length ? ' Já assumiu a OS #' + assumidas[0].numero : ''));
   if (assumidas.length) atualizarAlertaQuebra();
   ganharXP(15);
+  ganharXPSidney(8);
   sincronizarCena();
   posEvento();
+  atualizarHUD();
+  salvar();
+}
+/* ---------- compras v8 ---------- */
+function feedbackCompra(textoFlutuante) {
+  flutuante(textoFlutuante, true);
+  const hud = $('hud-grana');
+  if (hud) { hud.classList.remove('pulso'); void hud.offsetWidth; hud.classList.add('pulso'); }
+}
+function comprarEquipJogador(id) {
+  const def = JOGADOR_EQUIP_POR_ID[id];
+  if (!def || !podeEvoluirPersonagem()) return;
+  if (def.melhoria) { comprarMelhoria(melhoriaPorId(id)); return; }
+  const custo = custoEquipJogador(def);
+  if (!equipJogadorLiberado(def) || nivelJogador(id) >= def.max || E.grana < custo) return;
+  E.grana -= custo;
+  E.jogadorEquip[id] = nivelJogador(id) + 1;
+  E.totalCompras++;
+  tocarSom('equipar'); vibrar(55);
+  feedbackCompra('-' + granaTxt(custo));
+  toast(def.nome + ' nível ' + E.jogadorEquip[id] + '! ' + def.efeito(E.jogadorEquip[id]) + '.');
+  ganharXP(15);
+  ganharXPSidney(10);
+  sincronizarCena();
+  posEvento();
+  atualizarHUD();
+  salvar();
+}
+function refinarRaridadeJogador(id) {
+  const def = JOGADOR_EQUIP_POR_ID[id];
+  if (!def || !podeEvoluirPersonagem()) return;
+  const rar = raridadeJogador(id);
+  const custo = custoRefinar(nivelJogador(id), rar);
+  if (nivelJogador(id) <= 0 || rar >= 3 || E.grana < custo) return;
+  E.grana -= custo;
+  E.rpg.raridades[id] = rar + 1;
+  E.totalCompras++;
+  tocarSom('conquista'); vibrar(60);
+  feedbackCompra('-' + granaTxt(custo));
+  toast(def.nome + ' agora é ' + RARIDADES[rar + 1].nome + '!');
+  sincronizarCena();
+  atualizarHUD();
+  salvar();
+}
+function comprarEquipEquipe(indice, id) {
+  const m = E.manutentores[indice];
+  const def = EQUIP_EQUIPE_POR_ID[id];
+  if (!m || !def) return;
+  const custo = custoEquipEquipe(def, m);
+  if (nivelEquipEquipe(m, id) >= def.max || E.grana < custo) return;
+  E.grana -= custo;
+  m.equipamentos[id] = nivelEquipEquipe(m, id) + 1;
+  E.totalCompras++;
+  tocarSom('equipar'); vibrar(55);
+  feedbackCompra('-' + granaTxt(custo));
+  toast(nomeManutentor(indice) + ': ' + def.nome + ' nível ' + m.equipamentos[id] +
+    '! ' + def.efeito(m.equipamentos[id]) + '.');
+  ganharXP(12);
+  sincronizarCena();
+  posEvento();
+  atualizarHUD();
+  salvar();
+}
+function refinarRaridadeEquipe(indice, id) {
+  const m = E.manutentores[indice];
+  const def = EQUIP_EQUIPE_POR_ID[id];
+  if (!m || !def) return;
+  const rar = raridadeEquipe(m, id);
+  const custo = custoRefinar(nivelEquipEquipe(m, id), rar);
+  if (nivelEquipEquipe(m, id) <= 0 || rar >= 3 || E.grana < custo) return;
+  E.grana -= custo;
+  m.raridades[id] = rar + 1;
+  E.totalCompras++;
+  tocarSom('conquista'); vibrar(60);
+  feedbackCompra('-' + granaTxt(custo));
+  toast(def.nome + ' de ' + nomeManutentor(indice) + ' agora é ' + RARIDADES[rar + 1].nome + '!');
+  sincronizarCena();
+  atualizarHUD();
+  salvar();
+}
+function distribuirAtributo(id) {
+  if (!podeEvoluirPersonagem() || E.rpg.pontos <= 0 || !ATRIBUTOS.some(a => a.id === id)) return;
+  E.rpg.pontos--;
+  E.rpg.atributos[id] = atributo(id) + 1;
+  tocarSom('equipar'); vibrar(40);
+  const def = ATRIBUTOS.find(a => a.id === id);
+  toast(def.nome + ' ' + E.rpg.atributos[id] + ': ' + def.desc(E.rpg.atributos[id]) + '.');
+  sincronizarCena();
+  atualizarHUD();
+  salvar();
+}
+function comprarTalento(id) {
+  const def = TALENTOS.find(x => x.id === id);
+  if (!def || !podeEvoluirPersonagem() || talento(id) || !def.req() ||
+      E.rpg.pontos < def.pontos) return;
+  E.rpg.pontos -= def.pontos;
+  E.rpg.talentos[id] = true;
+  tocarSom('conquista'); vibrar(70);
+  toast('Talento desbloqueado: ' + def.nome + '! ' + def.desc);
+  flutuante(def.nome + '!');
+  sincronizarCena();
   atualizarHUD();
   salvar();
 }
@@ -1768,9 +2531,19 @@ function prestigiar() {
     reputacao: E.reputacao, certificacao: E.certificacao,
     contratosConcluidos: E.contratosConcluidos, contratosFalhados: E.contratosFalhados,
     produtoNivel: E.produtoNivel, parceriaNivel: E.parceriaNivel, campanhas: E.campanhas,
-    recompensasPendentes: E.recompensasPendentes, tutorial: TUTORIAL.length - 1
+    recompensasPendentes: E.recompensasPendentes, tutorial: TUTORIAL.length - 1,
+    /* v8: Sidney (RPG), história, colecionáveis e acessibilidade ficam */
+    rpg: E.rpg, historia: E.historia, colecionaveis: E.colecionaveis,
+    acessibilidade: E.acessibilidade, ambiente: E.ambiente,
+    bossesVencidos: E.bossesVencidos
   };
   E = Object.assign(estadoNovo(), manter);
+  /* bônus de prestígio que mudam a largada */
+  if (E.prestigios >= 2) { /* começa com eletricista + mecânico */
+    E.niveis.eletricista = 1; E.niveis.mecanico = 1;
+    garantirManutentores();
+  }
+  if (E.prestigios >= 4) { E.niveis.mochila = 2; E.niveis.botas = 1; }
   Object.keys(maquinasQuebradas).forEach(k => delete maquinasQuebradas[k]);
   atualizarAlertaQuebra();
   gerarDiarias();
@@ -1781,14 +2554,602 @@ function prestigiar() {
   toast('Nova planta! Terreno vazio de novo, mas com +' + E.prestigio * 10 + '% permanente.');
   posEvento();
 }
+/* ---------- chefes de evento (auditoria final / quebra catastrófica) ---------- */
+const BOSSES = {
+  auditoria: { nome: 'Auditoria final', icone: 'os',
+    desc: 'A auditoria chegou sem avisar: venda, conserte e entregue pra mostrar a planta em ordem.' },
+  catastrofica: { nome: 'Quebra catastrófica', icone: 'explosao',
+    desc: 'Uma falha em cascata ameaça parar tudo: conserte, resolva puzzles e mantenha a linha vendendo.' }
+};
+function bossElegivel() { return construida('fernandaCare') || E.reputacao >= 4; }
+function bossMultProducao() {
+  if (!E.boss) return 1;
+  return E.boss.fase >= 3 ? 0.6 : E.boss.fase === 2 ? 0.75 : 0.9;
+}
+function iniciarBoss(tipoForcado) {
+  if (E.boss || (!bossElegivel() && !tipoForcado)) return false;
+  const tipo = tipoForcado || (E.bossesVencidos % 2 === 0 ? 'auditoria' : 'catastrofica');
+  const hpMax = Math.round(600 + Math.min(4000, valorPeca() * 6) + 200 * qtdConstrucoes());
+  E.boss = { tipo, hp: hpMax, hpMax, fase: 1, terminaEm: Date.now() + 300000 };
+  toast('Chefe de evento: ' + BOSSES[tipo].nome + '! ' + BOSSES[tipo].desc);
+  alarme();
+  vibrar(140);
+  if (window.Cena3D && Cena3D.eventoVisual) Cena3D.eventoVisual('boss', true);
+  sincronizarCena();
+  atualizarHUD();
+  salvar();
+  return true;
+}
+function danificarBoss(qtd) {
+  if (!E.boss || !(qtd > 0)) return;
+  E.boss.hp -= qtd * (E.boss.fase >= 3 ? 1.5 : 1);
+  const frac = E.boss.hp / E.boss.hpMax;
+  const novaFase = frac <= 0.33 ? 3 : frac <= 0.66 ? 2 : 1;
+  if (E.boss.hp > 0 && novaFase > E.boss.fase) {
+    E.boss.fase = novaFase;
+    toast(BOSSES[E.boss.tipo].nome + ' — fase ' + novaFase + '! A planta sente o baque, mas seu progresso acelera.');
+    tocarSom('alarme');
+    sincronizarCena();
+  }
+  if (E.boss.hp <= 0) vencerBoss();
+}
+function vencerBoss() {
+  if (!E.boss) return;
+  const tipo = E.boss.tipo;
+  E.boss = null;
+  E.bossesVencidos++;
+  E.proximoBoss = Date.now() + 12 * 60000;
+  E.reputacao = Math.min(5, E.reputacao + 0.2);
+  const premio = Math.round(2000 + valorPeca() * 40);
+  const drops = [sortearRaridade(), sortearRaridade()].filter(Boolean);
+  enfileirarRecompensa({ icone: 'chefe', titulo: BOSSES[tipo].nome + ' vencida!',
+    texto: 'A Fernanda Care saiu maior dessa. Reputação subiu pra ' + estrelasTxt() + '.' +
+      (drops.length ? ' Drops: ' + drops.join(' ') : ''),
+    grana: premio, xp: 100 });
+  ganharXPSidney(80);
+  tocarSom('conquista');
+  vibrar(100);
+  if (window.Cena3D && Cena3D.eventoVisual) Cena3D.eventoVisual('boss', false);
+  sincronizarCena();
+  posEvento();
+  atualizarHUD();
+  salvar();
+}
+function expirarBoss() {
+  if (!E.boss) return;
+  const tipo = E.boss.tipo;
+  E.boss = null;
+  E.proximoBoss = Date.now() + 8 * 60000;
+  E.reputacao = Math.max(0, E.reputacao - 0.2);
+  const multa = Math.min(E.grana, Math.round(300 + valorPeca() * 10));
+  E.grana -= multa;
+  toast(BOSSES[tipo].nome + ' não foi contida a tempo: multa de ' + granaTxt(multa) +
+    ' e reputação caiu pra ' + estrelasTxt() + '.');
+  tocarSom('erro');
+  if (window.Cena3D && Cena3D.eventoVisual) Cena3D.eventoVisual('boss', false);
+  sincronizarCena();
+  atualizarHUD();
+  salvar();
+}
+function verificarBossTick() {
+  if (E.boss) {
+    if (Date.now() > E.boss.terminaEm) expirarBoss();
+    return;
+  }
+  if (!bossElegivel()) return;
+  if (!E.proximoBoss) { E.proximoBoss = Date.now() + 180000; return; }
+  if (Date.now() >= E.proximoBoss) iniciarBoss();
+}
+function atualizarBossHUD() {
+  const el = $('boss-bar');
+  if (!el) return;
+  el.hidden = !E.boss;
+  if (!E.boss) return;
+  const resta = Math.max(0, Math.ceil((E.boss.terminaEm - Date.now()) / 1000));
+  $('boss-nome').innerHTML = iconeSVG(BOSSES[E.boss.tipo].icone) + ' ' +
+    BOSSES[E.boss.tipo].nome + ' · fase ' + E.boss.fase + '/3 · ' +
+    Math.floor(resta / 60) + ':' + String(resta % 60).padStart(2, '0');
+  $('boss-preenchimento').style.width =
+    Math.max(0, Math.min(100, E.boss.hp / E.boss.hpMax * 100)) + '%';
+  $('boss-hp').textContent = Math.max(0, Math.ceil(E.boss.hp)) + '/' + E.boss.hpMax;
+}
+
+/* ---------- retrato da Fernanda (SVG desenhado, sem foto real) ---------- */
+function avatarFernandaSVG() {
+  return '<svg class="avatar-fernanda" width="72" height="72" viewBox="0 0 100 100" ' +
+    'role="img" aria-label="Fernanda, CEO da Fernanda Care">' +
+    '<circle cx="50" cy="50" r="48" fill="#3b0f4d"/>' +
+    /* cabelo longo ondulado castanho com mechas loiras bem visíveis */
+    '<path d="M50 8c-17 0-27 12-27 30 0 12-4 22-8 30 6 3 12 1 15-4-1 9 1 16 5 22h30c4-6 6-13 5-22 3 5 9 7 15 4-4-8-8-18-8-30 0-18-10-30-27-30z" fill="#5b3a29"/>' +
+    /* mechas loiras grossas e claras, em fitas onduladas dos dois lados */
+    '<g fill="none" stroke-linecap="round">' +
+    '<path d="M31 20c-6 9-7 22-5 36" stroke="#f2d492" stroke-width="5"/>' +
+    '<path d="M69 20c6 9 7 22 5 36" stroke="#f2d492" stroke-width="5"/>' +
+    '<path d="M39 12c-7 6-10 15-10 27" stroke="#eec987" stroke-width="4.4"/>' +
+    '<path d="M61 12c7 6 10 15 10 27" stroke="#eec987" stroke-width="4.4"/>' +
+    '<path d="M26 34c-2 10-4 20-8 28" stroke="#e8c476" stroke-width="4"/>' +
+    '<path d="M74 34c2 10 4 20 8 28" stroke="#e8c476" stroke-width="4"/>' +
+    '<path d="M45 10c-4 4-6 10-6 17M55 10c4 4 6 10 6 17" stroke="#f7e3ae" stroke-width="3.4"/>' +
+    '<path d="M33 58c0 9 2 17 6 24M67 58c0 9-2 17-6 24" stroke="#f2d492" stroke-width="4.2"/></g>' +
+    /* rosto */
+    '<ellipse cx="50" cy="42" rx="16" ry="18" fill="#f2c9a4"/>' +
+    '<path d="M34 38c0-13 7-21 16-21s16 8 16 21c-5-7-10-9-16-9s-11 2-16 9z" fill="#5b3a29"/>' +
+    /* oculos */
+    '<g fill="none" stroke="#2b0a36" stroke-width="2.2">' +
+    '<rect x="35" y="40" width="12" height="10" rx="3"/><rect x="53" y="40" width="12" height="10" rx="3"/>' +
+    '<path d="M47 44h6M35 43l-4-2M65 43l4-2"/></g>' +
+    '<circle cx="41" cy="45" r="1.7" fill="#2b0a36"/><circle cx="59" cy="45" r="1.7" fill="#2b0a36"/>' +
+    '<path d="M43 55c2.4 2.6 11.6 2.6 14 0" stroke="#b5446e" stroke-width="2.4" fill="none" stroke-linecap="round"/>' +
+    '<circle cx="37" cy="52" r="2.6" fill="#f6a5b8" opacity=".7"/><circle cx="63" cy="52" r="2.6" fill="#f6a5b8" opacity=".7"/>' +
+    /* kimono floral claro + top vermelho */
+    '<path d="M28 98c1-16 9-26 22-26s21 10 22 26z" fill="#f7e8f3"/>' +
+    '<path d="M41 74h18l-4 24H45z" fill="#d62839"/>' +
+    '<path d="M41 74L34 98M59 74l7 24" stroke="#e8b4d4" stroke-width="3" fill="none"/>' +
+    '<g fill="#ff8fab"><circle cx="34" cy="86" r="2.4"/><circle cx="67" cy="90" r="2.4"/>' +
+    '<circle cx="63" cy="80" r="1.9"/><circle cx="37" cy="94" r="1.9"/></g>' +
+    '<g fill="#ffd54a"><circle cx="34" cy="86" r=".9"/><circle cx="67" cy="90" r=".9"/></g>' +
+    '</svg>';
+}
+
+/* ---------- história em capítulos (Fernanda, CEO, dá as missões) ---------- */
+const HISTORIA = [
+  { titulo: 'Capítulo 1 — O terreno', recompensa: 60,
+    objetivoTxt: 'Pegue 3 componentes na pilha do fornecedor',
+    ok: () => E.totalComponentes >= 3,
+    falas: [
+      { quem: 'Fernanda', texto: 'Sidney, decisão tomada: a Fernanda Care nasce aqui. Eu sou a CEO e cuido da estratégia e das clínicas; você, meu gerente de manutenção e operações, toca a fábrica.' },
+      { quem: 'Sidney', texto: 'Entendido, chefe. Primeiro os componentes, depois levanto o galpão e organizo a produção.' },
+      { quem: 'Fernanda', texto: 'Isso. Cada acessório que sair daqui ajuda uma mulher a recuperar a confiança no próprio corpo. Missão dada, gerente.' } ] },
+  { titulo: 'Capítulo 2 — Paredes de pé', recompensa: 150,
+    objetivoTxt: 'Construa o Galpão',
+    ok: () => construida('galpao'),
+    falas: [
+      { quem: 'Fernanda', texto: 'Relatório recebido, gerente: já tem teto! As primeiras clínicas parceiras estão curiosas com o biofeedback.' },
+      { quem: 'Sidney', texto: 'Com a injetora de silicone médico, o acabamento muda de nível.' },
+      { quem: 'Fernanda', texto: 'Qualidade primeiro, sempre. É o nome da nossa família na porta.' } ] },
+  { titulo: 'Capítulo 3 — Primeira equipe', recompensa: 400,
+    objetivoTxt: 'Construa a injetora e contrate um especialista',
+    ok: () => construida('injetora') && E.manutentores.length >= 1,
+    falas: [
+      { quem: 'Fernanda', texto: 'A linha está ganhando vida. Mas máquina quebra — como CEO, aprovo contratar gente boa de manutenção. Você monta a equipe.' },
+      { quem: 'Equipe', texto: 'Eletricista, mecânico e programador: cada um cuida da sua área, com ordem de serviço certinha.' },
+      { quem: 'Sidney', texto: 'Pode deixar: evoluo todo mundo no menu Equipe/OS e mantenho as OS em dia. Ninguém fica pra trás aqui.' } ] },
+  { titulo: 'Capítulo 4 — Sala limpa, nome limpo', recompensa: 900,
+    objetivoTxt: 'Construa a Sala limpa',
+    ok: () => construida('salaLimpa'),
+    falas: [
+      { quem: 'Cliente', texto: 'Fernanda, o refugo caiu e as pacientes estão elogiando o acabamento. Queremos mais unidades.' },
+      { quem: 'Fernanda', texto: 'Viu? Cuidado com cada detalhe vira reputação. E reputação vira contrato maior.' },
+      { quem: 'Sidney', texto: 'Próximo passo: testes e calibração pra certificar a planta.' } ] },
+  { titulo: 'Capítulo 5 — Contrato assinado', recompensa: 1600,
+    objetivoTxt: 'Conclua 1 contrato com um cliente',
+    ok: () => E.contratosConcluidos >= 1,
+    falas: [
+      { quem: 'Fernanda', texto: 'Primeiro contrato entregue no prazo! Eu fechei a negociação como CEO, você entregou a operação. Time perfeito.' },
+      { quem: 'Sidney', texto: 'Se eu usar o uniforme de gerente sênior e treinar o carisma, os próximos bônus sobem ainda mais.' },
+      { quem: 'Fernanda', texto: 'Aprovado. E passa no meu escritório pra evoluir, viu? Ah, e faz carinho na Ravena.' } ] },
+  { titulo: 'Capítulo 6 — Certificação', recompensa: 3000,
+    objetivoTxt: 'Obtenha a certificação de qualidade',
+    ok: () => !!E.certificacao,
+    falas: [
+      { quem: 'Cliente', texto: 'Com a certificação, o hospital pode finalmente comprar de vocês.' },
+      { quem: 'Fernanda', texto: 'Hospital, Sidney! Saímos do terreno vazio pra atender hospital. Continue administrando bem a planta.' },
+      { quem: 'Sidney', texto: 'E ainda vem a planta completa. Segura que eu estou só começando.' } ] },
+  { titulo: 'Capítulo 7 — Planta Fernanda Care', recompensa: 8000,
+    objetivoTxt: 'Construa a Planta Fernanda Care',
+    ok: () => construida('fernandaCare'),
+    falas: [
+      { quem: 'Fernanda', texto: 'A planta inteira de pé... Eu lembro da bancada manual como se fosse ontem.' },
+      { quem: 'Sidney', texto: 'Agora é centro de P&D, segunda planta, exportação. O céu é o limite.' },
+      { quem: 'Fernanda', texto: 'Então vamos sonhar grande — eu defino o rumo, você mantém a manutenção e a operação em dia.' } ] },
+  { titulo: 'Capítulo 8 — Campus e o mundo', recompensa: 25000,
+    objetivoTxt: 'Construa a Planta 2',
+    ok: () => construida('planta2'),
+    falas: [
+      { quem: 'Fernanda', texto: 'Segunda planta! Clínicas de outros países já estão escrevendo pra gente.' },
+      { quem: 'Sidney', texto: 'Campus, hub global... a Fernanda Care virou referência.' },
+      { quem: 'Fernanda', texto: 'Referência em cuidado, Sidney. É isso que construímos: eu na direção, você comandando a fábrica.' } ] }
+];
+let dialogoAtual = null; /* {capitulo, fala} */
+function abrirDialogo(capitulo) {
+  const cap = HISTORIA[capitulo];
+  if (!cap) return;
+  dialogoAtual = { capitulo, fala: 0 };
+  mostrarFalaDialogo();
+  $('dialogo').hidden = false;
+  tocarSom('clique');
+}
+function mostrarFalaDialogo() {
+  const cap = HISTORIA[dialogoAtual.capitulo];
+  const fala = cap.falas[dialogoAtual.fala];
+  $('dialogo-titulo').textContent = cap.titulo;
+  $('dialogo-quem').textContent = fala.quem;
+  $('dialogo-texto').textContent = fala.texto;
+  $('dialogo-avatar').innerHTML = fala.quem === 'Fernanda'
+    ? avatarFernandaSVG()
+    : '<div class="avatar-generico">' + iconeSVG(fala.quem === 'Sidney' ? 'voce' : 'equipe') + '</div>';
+  $('dialogo-proxima').textContent =
+    dialogoAtual.fala >= cap.falas.length - 1 ? 'Entendido' : 'Continuar';
+  $('dialogo-progresso').textContent =
+    (dialogoAtual.fala + 1) + '/' + cap.falas.length;
+}
+function avancarDialogo() {
+  if (!dialogoAtual) return;
+  const cap = HISTORIA[dialogoAtual.capitulo];
+  if (dialogoAtual.fala < cap.falas.length - 1) {
+    dialogoAtual.fala++;
+    mostrarFalaDialogo();
+    tocarSom('clique');
+  } else fecharDialogo();
+}
+function fecharDialogo() {
+  dialogoAtual = null;
+  $('dialogo').hidden = true;
+}
+function concluirCapituloHistoria() {
+  const cap = HISTORIA[E.historia.capitulo];
+  if (!cap || !cap.ok()) return;
+  E.historia.capitulo++;
+  E.grana += cap.recompensa;
+  E.totalGanho += cap.recompensa; E.totalGanhoCiclo += cap.recompensa;
+  toast(cap.titulo + ' concluído! +' + granaTxt(cap.recompensa));
+  flutuante('+' + granaTxt(cap.recompensa));
+  tocarSom('conquista');
+  ganharXP(50);
+  ganharXPSidney(40);
+  posEvento();
+  atualizarHUD();
+  salvar();
+  if (HISTORIA[E.historia.capitulo]) abrirDialogo(E.historia.capitulo);
+}
+function renderHistoria() {
+  const box = $('historia-box');
+  if (!box) return;
+  box.innerHTML = '';
+  const cap = HISTORIA[E.historia.capitulo];
+  const item = document.createElement('div');
+  item.className = 'item historia-item';
+  if (!cap) {
+    item.innerHTML = '<div class="historia-avatar">' + avatarFernandaSVG() + '</div>' +
+      '<div class="info"><div class="nome">História completa</div>' +
+      '<div class="desc">Todos os capítulos concluídos. A Fernanda agradece — e a planta continua crescendo.</div></div>';
+    box.appendChild(item);
+    return;
+  }
+  const feito = cap.ok();
+  item.innerHTML = '<div class="historia-avatar">' + avatarFernandaSVG() + '</div>' +
+    '<div class="info"><div class="nome">' + cap.titulo + '</div>' +
+    '<div class="desc">Missão da Fernanda (CEO): ' + cap.objetivoTxt + (feito ? ' — cumprida!' : '') + '</div>' +
+    '<div class="desc">Recompensa: ' + granaTxt(cap.recompensa) + ' · capítulo ' +
+    (E.historia.capitulo + 1) + '/' + HISTORIA.length + '</div></div>';
+  const botoes = document.createElement('div');
+  botoes.className = 'contrato-botoes';
+  const ouvir = document.createElement('button');
+  ouvir.className = 'comprar recusar';
+  ouvir.textContent = 'Ouvir a Fernanda';
+  ouvir.setAttribute('data-historia-ouvir', '');
+  ouvir.addEventListener('click', () => abrirDialogo(E.historia.capitulo));
+  botoes.appendChild(ouvir);
+  const concluir = document.createElement('button');
+  concluir.className = 'comprar';
+  concluir.textContent = 'Concluir capítulo';
+  concluir.disabled = !feito;
+  concluir.setAttribute('data-historia-concluir', '');
+  concluir.addEventListener('click', concluirCapituloHistoria);
+  botoes.appendChild(concluir);
+  item.appendChild(botoes);
+  box.appendChild(item);
+  /* chefe de evento: status/botão */
+  const bossItem = document.createElement('div');
+  bossItem.className = 'item' + (E.boss ? ' evento-ativo' : '');
+  bossItem.innerHTML = '<div class="icone">' + iconeSVG('chefe') + '</div><div class="info">' +
+    '<div class="nome">Chefes de evento (' + E.bossesVencidos + ' vencidos)</div>' +
+    '<div class="desc">' + (E.boss
+      ? BOSSES[E.boss.tipo].nome + ' ativa: fase ' + E.boss.fase + '/3. Venda, conserte e entregue pra vencer.'
+      : bossElegivel()
+        ? 'Auditoria final e quebra catastrófica aparecem de tempos em tempos. Recompensa grande e drop de raridade.'
+        : 'Disponíveis após a Planta Fernanda Care ou reputação 4/5.') + '</div></div>';
+  if (!E.boss && bossElegivel()) {
+    const btn = document.createElement('button');
+    btn.className = 'comprar';
+    btn.textContent = 'Enfrentar agora';
+    btn.setAttribute('data-boss-iniciar', '');
+    btn.addEventListener('click', () => iniciarBoss());
+    bossItem.appendChild(btn);
+  }
+  box.appendChild(bossItem);
+}
+
+/* ---------- colecionáveis e troféus do escritório ---------- */
+const COLECIONAVEIS = [
+  { id: 'chaveGalpao', nome: 'Chave do galpão', icone: 'casa', desc: 'A primeira chave da Fernanda Care.', ok: () => construida('galpao') },
+  { id: 'primeiroBiofeedback', nome: 'Primeiro biofeedback', icone: 'biofeedback', desc: 'Unidade nº 1, guardada com carinho.', ok: () => E.produtoNivel >= 1 },
+  { id: 'placaProfinet', nome: 'Placa Profinet', icone: 'cpu', desc: 'Da primeira rede que caiu — e voltou.', ok: () => nivel('plc') >= 1 },
+  { id: 'miniAgv', nome: 'Miniatura do AGV', icone: 'carrinho', desc: 'Presente do fornecedor na entrega.', ok: () => construida('agv') },
+  { id: 'fotoRavena', nome: 'Foto da Ravena', icone: 'pata', desc: 'A mascote oficial, emoldurada.', ok: () => E.carinhos >= 5 },
+  { id: 'certificado', nome: 'Certificado emoldurado', icone: 'medalha', desc: 'Qualidade reconhecida na parede.', ok: () => !!E.certificacao },
+  { id: 'trofeuFeira', nome: 'Troféu da feira de saúde', icone: 'trofeu', desc: 'Estande mais visitado do evento.', ok: () => (E.campanhas.feiraSaude || 0) >= 1 },
+  { id: 'mapaExportacao', nome: 'Mapa de exportação', icone: 'exportacao', desc: 'Alfinetes em cada clínica atendida.', ok: () => construida('centroExportacao') },
+  { id: 'chipPrestigio', nome: 'Chip de prestígio', icone: 'diamante', desc: 'De uma planta anterior, com orgulho.', ok: () => E.prestigios >= 1 },
+  { id: 'capaceteDourado', nome: 'Capacete dourado', icone: 'capacete', desc: 'Só quem resolve quebra grande merece.', ok: () => E.puzzlesResolvidos >= 5 },
+  { id: 'miniVan', nome: 'Miniatura da van', icone: 'caminhao', desc: 'A primeira entrega motorizada.', ok: () => nivelJogador('veiculo') >= 1 },
+  { id: 'coroaCeo', nome: 'Crachá de gerente sênior', icone: 'chefe', desc: 'Entregue pela Fernanda, CEO, na promoção do Sidney.', ok: () => nivelJogador('ceo') >= 3 }
+];
+function verificarColecionaveis() {
+  COLECIONAVEIS.forEach(c => {
+    if (!E.colecionaveis[c.id] && c.ok()) {
+      E.colecionaveis[c.id] = Date.now();
+      toast('Colecionável do escritório: ' + c.nome + '!');
+      tocarSom('conquista');
+      salvar();
+    }
+  });
+}
+function renderEscritorio() {
+  const box = $('lista-colecionaveis');
+  if (!box) return;
+  const trofeus = CONQUISTAS.filter(c => E.conquistas[c.id]).length;
+  const achados = COLECIONAVEIS.filter(c => E.colecionaveis[c.id]).length;
+  box.innerHTML = '<p class="mini">Prateleira do escritório da Fernanda: ' + trofeus + '/' +
+    CONQUISTAS.length + ' troféus de conquistas · ' + achados + '/' +
+    COLECIONAVEIS.length + ' colecionáveis achados.</p>' +
+    '<div class="conquistas-grid">' + COLECIONAVEIS.map(c => {
+      const tem = !!E.colecionaveis[c.id];
+      return '<div class="conquista' + (tem ? ' tem' : '') + '">' +
+        '<div class="trofeu">' + iconeSVG(tem ? c.icone : 'cadeado') + '</div>' +
+        '<div class="conquista-nome">' + c.nome + '</div>' +
+        '<div class="desc">' + (tem ? c.desc : 'Ainda não achado...') + '</div></div>';
+    }).join('') + '</div>';
+}
+
+/* ---------- mapa da cidade (clínica, fornecedor, banco) ---------- */
+let localMapaSelecionado = 'clinica';
+const mapaCooldown = { clinica: 0, fornecedor: 0, banco: 0 };
+function precoComponenteFornecedor() {
+  return estacaoAtual().id === 'primavera' ? 2.4 : 3;
+}
+function visitarClinica() {
+  if (E.carregando <= 0) { toast('Nada pra vender: pegue produtos prontos primeiro.'); tocarSom('erro'); return; }
+  const qtd = E.carregando;
+  const bonus = 1.25 + 0.15 * nivelJogador('veiculo') -
+    (estacaoAtual().id === 'inverno' ? 0.05 : 0);
+  const total = qtd * valorPeca() * bonus * (E.evento ? 2 : 1);
+  E.carregando = 0;
+  E.grana += total;
+  E.totalGanho += total; E.totalGanhoCiclo += total;
+  E.totalPecas += qtd;
+  flutuante('+' + granaTxt(total));
+  tocarSom('moeda'); vibrar(50);
+  toast('Clínica parceira comprou ' + qtd + ' produtos com bônus de ' +
+    Math.round((bonus - 1) * 100) + '%: +' + granaTxt(total) + '.');
+  ganharXP(qtd);
+  ganharXPSidney(qtd);
+  danificarBoss(qtd * 3);
+  registrarVendaEvento(qtd);
+  posEvento();
+  sincronizarCena();
+  atualizarHUD();
+  salvar();
+}
+function comprarComponentesFornecedor() {
+  const espaco = capacidadeTotal() - E.chapas;
+  if (espaco <= 0) { toast('Mochila cheia de componentes!'); tocarSom('erro'); return; }
+  const preco = precoComponenteFornecedor();
+  const qtd = Math.min(espaco, Math.floor(E.grana / preco));
+  if (qtd <= 0) { toast('Sem grana pros componentes (' + granaTxt(preco) + ' cada).'); tocarSom('erro'); return; }
+  E.grana -= qtd * preco;
+  E.chapas += qtd;
+  E.totalComponentes += qtd;
+  tocarSom('comprar'); vibrar(40);
+  toast('Fornecedor: ' + qtd + ' componentes por ' + granaTxt(qtd * preco) +
+    (estacaoAtual().id === 'primavera' ? ' (desconto de primavera!)' : '') + '.');
+  posEvento();
+  sincronizarCena();
+  atualizarHUD();
+  salvar();
+}
+function negociarBanco() {
+  if (Date.now() < mapaCooldown.banco) {
+    toast('O gerente pediu um tempinho antes da próxima negociação.');
+    return;
+  }
+  if (E.divida > 0) {
+    const antes = taxaJurosMin();
+    E.jurosExtra = Math.max(0, (E.jurosExtra || 0) - 0.005);
+    mapaCooldown.banco = Date.now() + 5 * 60000;
+    toast(taxaJurosMin() < antes
+      ? 'Negociação boa: juros caíram pra ' + (taxaJurosMin() * 100).toFixed(1).replace('.', ',') + '%/min.'
+      : 'Juros já estão no piso: ' + (taxaJurosMin() * 100).toFixed(1).replace('.', ',') + '%/min. Quitar a dívida ajuda mais.');
+    tocarSom('comprar');
+  } else {
+    pegarEmprestimo(0.5);
+  }
+  atualizarHUD();
+  salvar();
+}
+function renderMapa() {
+  const box = $('lista-mapa');
+  if (!box) return;
+  const est = estacaoAtual();
+  const locais = [
+    { id: 'clinica', nome: 'Clínica parceira', icone: 'cruzMedica',
+      desc: 'Vender os produtos carregados com bônus de ' +
+        Math.round((0.25 + 0.15 * nivelJogador('veiculo')) * 100) + '%' +
+        (nivelJogador('veiculo') ? ' (veículo ajuda!)' : ' (van/caminhão aumentam)') +
+        '. Carregando agora: ' + E.carregando + '.',
+      botao: 'Vender na clínica', acao: visitarClinica, desabilitado: E.carregando <= 0 },
+    { id: 'fornecedor', nome: 'Fornecedor de componentes', icone: 'caixa',
+      desc: 'Encher a mochila de componentes a ' + granaTxt(precoComponenteFornecedor()) +
+        ' cada, sem ir até a pilha. Espaço livre: ' + (capacidadeTotal() - E.chapas) + '.',
+      botao: 'Comprar componentes', acao: comprarComponentesFornecedor,
+      desabilitado: capacidadeTotal() - E.chapas <= 0 },
+    { id: 'banco', nome: 'Banco', icone: 'banco',
+      desc: E.divida > 0
+        ? 'Dívida de ' + granaTxt(E.divida) + ' a ' +
+          (taxaJurosMin() * 100).toFixed(1).replace('.', ',') + '%/min. Negociar pode baixar os juros.'
+        : 'Sem dívida. Limite de empréstimo: ' + granaTxt(limiteEmprestimo()) +
+          ' (após o galpão). Pegar 50% do limite aqui.',
+      botao: E.divida > 0 ? 'Negociar juros' : 'Pegar empréstimo', acao: negociarBanco,
+      desabilitado: E.divida <= 0 && limiteEmprestimo() <= 0 }
+  ];
+  box.innerHTML = '<p class="mini">' + iconeSVG('sol') + ' ' + est.nome + ': ' + est.desc +
+    ' Toque num ponto do mapa ou num cartão pra visitar.</p>';
+  locais.forEach(local => {
+    const item = document.createElement('div');
+    item.className = 'item' + (localMapaSelecionado === local.id ? ' destaque' : '');
+    item.innerHTML = '<div class="icone">' + iconeSVG(local.icone) + '</div>' +
+      '<div class="info"><div class="nome">' + local.nome + '</div>' +
+      '<div class="desc">' + local.desc + '</div></div>';
+    const btn = document.createElement('button');
+    btn.className = 'comprar';
+    btn.textContent = local.botao;
+    btn.disabled = local.desabilitado;
+    btn.setAttribute('data-mapa-acao', local.id);
+    btn.addEventListener('click', local.acao);
+    item.appendChild(btn);
+    box.appendChild(item);
+  });
+  document.querySelectorAll('.mapa-pino').forEach(pino => {
+    pino.classList.toggle('ativo', pino.dataset.local === localMapaSelecionado);
+  });
+}
+
+/* ---------- menu Você (Sidney: equipamentos, atributos, talentos) ---------- */
+function badgeRaridade(rar) {
+  return ' <span class="raridade ' + RARIDADES[rar].classe + '">' + RARIDADES[rar].nome + '</span>';
+}
+function renderVoce() {
+  const resumo = $('voce-resumo');
+  const lista = $('lista-equip-jogador');
+  const talentosBox = $('lista-talentos');
+  if (!resumo || !lista || !talentosBox) return;
+  const dentro = podeEvoluirPersonagem();
+  const xpNec = xpSidneyParaNivel(E.rpg.nivel);
+  let html = '';
+  if (!dentro) {
+    html += '<div class="item evento-ativo escritorio-aviso"><div class="icone">' +
+      iconeSVG('casa') + '</div><div class="info"><div class="nome">Vá ao escritório da Fernanda (CEO)</div>' +
+      '<div class="desc">Evoluções do Sidney (equipamentos, atributos e talentos) só podem ' +
+      'ser compradas no escritório da Fernanda, a CEO, no mundo' +
+      (distanciaEscritorio !== null ? ' — faltam ' + Math.round(distanciaEscritorio) + 'm' : '') +
+      '. Siga a seta e entre lá.</div></div>' +
+      (anguloEscritorio !== null
+        ? '<div class="seta-escritorio" style="transform:rotate(' + anguloEscritorio + 'rad)"></div>'
+        : '<div class="seta-escritorio"></div>') + '</div>';
+    if (mostrarFallbackEscritorio()) {
+      html += '<button class="btn" id="btn-escritorio-manual">Já estou no escritório da Fernanda</button>';
+    }
+  } else {
+    html += '<p class="mini">' + iconeSVG('check') + ' No escritório da Fernanda, CEO (nível ' +
+      nivelEscritorio() + '): evoluções liberadas.</p>';
+  }
+  html += '<div class="item destaque"><div class="icone grande">' + iconeSVG('voce') + '</div>' +
+    '<div class="info"><div class="nome">Sidney · gerente de manutenção e operações · nível ' + E.rpg.nivel +
+    (E.rpg.pontos ? ' <span class="nivel">' + E.rpg.pontos + ' ponto(s) pra distribuir</span>' : '') +
+    '</div><div class="desc">XP ' + Math.floor(E.rpg.xp) + '/' + xpNec +
+    ' — ganha vendendo, consertando, construindo e cumprindo missões. ' +
+    'Capacidade atual: ' + capacidadeTotal() + ' · ' + estacaoAtual().nome + '.</div>' +
+    '<div class="progresso xp-sidney"><div style="width:' +
+    Math.min(100, E.rpg.xp / xpNec * 100) + '%"></div></div></div></div>';
+  html += '<div class="atributos-grid">' + ATRIBUTOS.map(a =>
+    '<div class="atributo"><div class="atributo-topo">' + iconeSVG(a.icone) +
+    ' <b>' + a.nome + ' ' + atributo(a.id) + '</b></div>' +
+    '<div class="desc">' + a.desc(atributo(a.id)) + '</div>' +
+    '<button class="comprar atributo-btn" data-atributo="' + a.id + '"' +
+    (!dentro || E.rpg.pontos <= 0 ? ' disabled' : '') + '>+1 ponto</button></div>'
+  ).join('') + '</div>';
+  resumo.innerHTML = html;
+  const btnManual = $('btn-escritorio-manual');
+  if (btnManual) btnManual.addEventListener('click', () => {
+    escritorioManual = true;
+    toast('Beleza, evoluções liberadas. Quando a cena avisar a saída, o escritório da Fernanda volta a valer.');
+    atualizarLoja();
+  });
+  resumo.querySelectorAll('[data-atributo]').forEach(btn =>
+    btn.addEventListener('click', () => distribuirAtributo(btn.dataset.atributo)));
+
+  lista.innerHTML = '';
+  JOGADOR_EQUIP.forEach(def => {
+    const n = nivelJogador(def.id);
+    const rar = raridadeJogador(def.id);
+    const liberado = equipJogadorLiberado(def);
+    const max = maxEquipJogador(def);
+    const item = document.createElement('div');
+    item.className = 'item ' + RARIDADES[rar].classe + '-borda' + (liberado ? '' : ' bloqueado');
+    item.innerHTML = '<div class="icone">' + iconeSVG(liberado ? def.icone : 'cadeado') + '</div>' +
+      '<div class="info"><div class="nome">' + def.nome +
+      (n > 0 ? ' <span class="nivel">Nv ' + n + '</span>' + badgeRaridade(rar) : '') + '</div>' +
+      '<div class="desc">' + (liberado
+        ? def.efeito(n) + (n < max ? ' → próximo: ' + def.efeito(n + 1) : ' (máximo)')
+        : 'Requer construir: ' + CONSTRUCAO_POR_ID[def.requer || melhoriaPorId(def.id).requer].nome) +
+      '</div></div>';
+    const botoes = document.createElement('div');
+    botoes.className = 'contrato-botoes';
+    const btn = document.createElement('button');
+    btn.className = 'comprar';
+    btn.setAttribute('data-equip-jogador', def.id);
+    if (!liberado) { btn.innerHTML = iconeSVG('cadeado'); btn.disabled = true; }
+    else if (n >= max) { btn.textContent = 'MÁXIMO'; btn.disabled = true; btn.classList.add('maximo'); }
+    else {
+      const custo = custoEquipJogador(def);
+      btn.textContent = 'Evoluir\n' + granaTxt(custo);
+      btn.disabled = !dentro || E.grana < custo;
+      if (!dentro) btn.title = 'Vá ao escritório da Fernanda (CEO)';
+      if (dentro && E.grana >= custo) btn.classList.add('pode-comprar');
+      btn.addEventListener('click', () => comprarEquipJogador(def.id));
+    }
+    botoes.appendChild(btn);
+    if (n > 0 && rar < 3) {
+      const refinar = document.createElement('button');
+      refinar.className = 'comprar recusar';
+      refinar.setAttribute('data-refinar-jogador', def.id);
+      refinar.textContent = 'Refinar p/ ' + RARIDADES[rar + 1].nome + '\n' +
+        granaTxt(custoRefinar(n, rar));
+      refinar.disabled = !dentro || E.grana < custoRefinar(n, rar);
+      refinar.addEventListener('click', () => refinarRaridadeJogador(def.id));
+      botoes.appendChild(refinar);
+    }
+    item.appendChild(botoes);
+    lista.appendChild(item);
+  });
+
+  talentosBox.innerHTML = '<p class="mini">Pontos disponíveis: ' + E.rpg.pontos +
+    ' (ganha 2 por nível do Sidney).</p>';
+  const grade = document.createElement('div');
+  grade.className = 'talentos-grid';
+  TALENTOS.forEach(def => {
+    const tem = talento(def.id);
+    const pode = !tem && def.req() && E.rpg.pontos >= def.pontos && dentro;
+    const card = document.createElement('div');
+    card.className = 'talento' + (tem ? ' tem' : def.req() ? '' : ' bloqueado');
+    card.innerHTML = '<div class="trofeu">' + iconeSVG(tem ? def.icone : 'talento') + '</div>' +
+      '<div class="conquista-nome">' + def.nome + '</div>' +
+      '<div class="desc">' + def.desc + '</div>' +
+      '<div class="desc">' + (tem ? 'Desbloqueado' :
+        def.pontos + ' ponto(s) · requer ' + def.reqTxt) + '</div>';
+    if (!tem) {
+      const btn = document.createElement('button');
+      btn.className = 'comprar talento-btn';
+      btn.textContent = 'Desbloquear';
+      btn.disabled = !pode;
+      btn.setAttribute('data-talento', def.id);
+      btn.addEventListener('click', () => comprarTalento(def.id));
+      card.appendChild(btn);
+    }
+    grade.appendChild(card);
+  });
+  talentosBox.appendChild(grade);
+}
+
 /* ---------- menus / painéis por seção ----------
    Barra discreta (rodapé no retrato, lateral na paisagem) abre o painel já
    na seção certa; com o painel aberto, tocar outro menu troca de seção e
    tocar no mesmo fecha. Tela principal fica limpa: HUD essencial + controles. */
 const SECOES_PAINEL = {
   construir: ['construcao', 'Construir'], equipe: ['os', 'Equipe e ordens de serviço'],
-  contratos: ['contrato', 'Contratos'], upgrades: ['upgrades', 'Upgrades e loja'],
-  missoes: ['alvo', 'Missões'], config: ['engrenagem', 'Config e estatísticas']
+  voce: ['voce', 'Você — Sidney'], contratos: ['contrato', 'Contratos'],
+  mapa: ['exportacao', 'Mapa da cidade'], upgrades: ['upgrades', 'Upgrades e loja'],
+  missoes: ['alvo', 'Missões e história'], config: ['engrenagem', 'Config e estatísticas']
 };
 let painelAtual = null;
 function abrirPainel(secao) {
@@ -1813,22 +3174,113 @@ function fecharPainel() {
 }
 document.querySelectorAll('.menu-btn').forEach(btn => {
   btn.addEventListener('click', () => {
+    tocarSom('clique');
     if (painelAtual === btn.dataset.secao && !$('loja').hidden) fecharPainel();
     else abrirPainel(btn.dataset.secao);
   });
 });
 $('loja-fechar').addEventListener('click', fecharPainel);
 $('loja').addEventListener('click', e => { if (e.target === $('loja')) fecharPainel(); });
+function atualizarBotoesSom() {
+  const btnSom = $('btn-som');
+  if (btnSom) btnSom.innerHTML = iconeSVG(E.som ? 'som' : 'mudo') +
+    ' Som: ' + (E.som ? 'ligado' : 'desligado');
+  const btnAmb = $('btn-ambiente');
+  if (btnAmb) btnAmb.innerHTML = iconeSVG('fabrica') +
+    ' Ambiente da fábrica: ' + (E.ambiente ? 'ligado' : 'desligado');
+}
 $('btn-som').addEventListener('click', () => {
   E.som = !E.som;
-  $('btn-som').innerHTML = iconeSVG(E.som ? 'som' : 'mudo') + ' Som: ' + (E.som ? 'ligado' : 'desligado');
+  atualizarBotoesSom();
+  atualizarAmbiente();
+  if (E.som) tocarSom('clique');
   salvar();
 });
+if ($('btn-ambiente')) $('btn-ambiente').addEventListener('click', () => {
+  E.ambiente = !E.ambiente;
+  atualizarBotoesSom();
+  atualizarAmbiente();
+  salvar();
+});
+/* acessibilidade persistida: fonte, reduzir animações, daltonismo */
+function aplicarAcessibilidade() {
+  const a = E.acessibilidade || { fonte: 0, reduzirAnimacoes: false, daltonismo: false };
+  document.body.classList.toggle('fonte-1', a.fonte === 1);
+  document.body.classList.toggle('fonte-2', a.fonte === 2);
+  document.body.classList.toggle('reduzir-animacoes', !!a.reduzirAnimacoes);
+  document.body.classList.toggle('daltonismo', !!a.daltonismo);
+  const btnFonte = $('btn-fonte');
+  if (btnFonte) btnFonte.textContent = 'Tamanho da fonte: ' +
+    ['normal', 'grande', 'extra grande'][a.fonte || 0];
+  const btnAnim = $('btn-animacoes');
+  if (btnAnim) btnAnim.textContent = 'Reduzir animações: ' +
+    (a.reduzirAnimacoes ? 'ligado' : 'desligado');
+  const btnDal = $('btn-daltonismo');
+  if (btnDal) btnDal.textContent = 'Modo daltonismo: ' +
+    (a.daltonismo ? 'ligado' : 'desligado');
+}
+if ($('btn-fonte')) $('btn-fonte').addEventListener('click', () => {
+  E.acessibilidade.fonte = (E.acessibilidade.fonte + 1) % 3;
+  aplicarAcessibilidade(); salvar();
+});
+if ($('btn-animacoes')) $('btn-animacoes').addEventListener('click', () => {
+  E.acessibilidade.reduzirAnimacoes = !E.acessibilidade.reduzirAnimacoes;
+  aplicarAcessibilidade(); salvar();
+});
+if ($('btn-daltonismo')) $('btn-daltonismo').addEventListener('click', () => {
+  E.acessibilidade.daltonismo = !E.acessibilidade.daltonismo;
+  aplicarAcessibilidade(); salvar();
+});
+/* modo foto: esconde HUD/menus; capturar tenta baixar o canvas da cena */
+function entrarModoFoto() {
+  fecharPainel();
+  document.body.classList.add('modo-foto');
+  $('foto-bar').hidden = false;
+}
+function sairModoFoto() {
+  document.body.classList.remove('modo-foto');
+  $('foto-bar').hidden = true;
+}
+function capturarFoto() {
+  try {
+    let url = null;
+    if (window.Cena3D && Cena3D.capturarFoto) url = Cena3D.capturarFoto();
+    if (!url) {
+      const canvas = document.querySelector('#cena3d canvas');
+      if (canvas && canvas.toDataURL) url = canvas.toDataURL('image/png');
+    }
+    if (url) {
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'fernanda-care.png';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      toast('Foto baixada!');
+      return;
+    }
+  } catch (e) { /* cai na instrução abaixo */ }
+  toast('Não deu pra baixar direto: tire um print da tela com o HUD escondido.');
+}
+if ($('btn-foto')) $('btn-foto').addEventListener('click', entrarModoFoto);
+if ($('foto-capturar')) $('foto-capturar').addEventListener('click', capturarFoto);
+if ($('foto-sair')) $('foto-sair').addEventListener('click', sairModoFoto);
+/* diálogo da história + pinos do mapa */
+if ($('dialogo-proxima')) $('dialogo-proxima').addEventListener('click', avancarDialogo);
+if ($('dialogo-fechar')) $('dialogo-fechar').addEventListener('click', fecharDialogo);
+document.querySelectorAll('.mapa-pino').forEach(pino =>
+  pino.addEventListener('click', () => {
+    localMapaSelecionado = pino.dataset.local;
+    tocarSom('clique');
+    renderMapa();
+  }));
+if ($('btn-abrir-mapa')) $('btn-abrir-mapa').addEventListener('click', () => abrirPainel('mapa'));
 $('btn-reset').addEventListener('click', () => {
   if (!confirm('Recomeçar do zero? Você perde grana, construções, melhorias e prestígio — volta ao terreno vazio.')) return;
-  const somLigado = E.som;
+  const somLigado = E.som, ambienteLigado = E.ambiente, acess = E.acessibilidade;
   E = estadoNovo();
-  E.som = somLigado;
+  E.som = somLigado; E.ambiente = ambienteLigado; E.acessibilidade = acess;
+  aplicarAcessibilidade(); atualizarBotoesSom();
   Object.keys(maquinasQuebradas).forEach(k => delete maquinasQuebradas[k]);
   atualizarAlertaQuebra();
   gerarDiarias();
@@ -1856,7 +3308,7 @@ function abrirPuzzle(idNome, os) {
   const dificuldade = qtdConstrucoes();
   const tipos = ['fios', 'sequencia', 'valvulas', 'componente'];
   const tipo = tipos[Math.floor(Math.random() * tipos.length)];
-  const tempo = 60;
+  const tempo = 60 + 5 * nivelJogador('capacete') + 2 * atributo('tecnica');
   os = os || osAbertaDaMaquina(idNome);
   puzzleAtual = { nome: idNome, tipo, erros: 0, terminaEm: Date.now() + tempo * 1000, timer: null };
   $('puzzle-titulo').textContent = 'Quebra grande: ' + nomeMaquina(idNome) +
@@ -1876,7 +3328,7 @@ function abrirPuzzle(idNome, os) {
     const resta = Math.ceil((puzzleAtual.terminaEm - Date.now()) / 1000);
     $('puzzle-timer').textContent = Math.max(0, resta) + 's';
     $('puzzle-timer').classList.toggle('urgente', resta <= 10);
-    if (resta <= 0) fecharPuzzle(false, '⏰ Tempo esgotado! O conserto segue do jeito normal.');
+    if (resta <= 0) fecharPuzzle(false, 'Tempo esgotado! O conserto segue do jeito normal.');
   }, 250);
   $('puzzle-timer').textContent = tempo + 's';
   alarme();
@@ -1892,7 +3344,7 @@ function atualizarErrosPuzzle() {
 function erroPuzzle() {
   puzzleAtual.erros++;
   atualizarErrosPuzzle();
-  som(196, 0.2, 'square');
+  tocarSom('erro');
   vibrar(80);
   if (puzzleAtual.erros >= 3) fecharPuzzle(false, 'Três erros! O conserto segue do jeito normal.');
 }
@@ -1919,13 +3371,16 @@ function fecharPuzzle(resolvido, mensagem) {
     }
     puzzleResolvidoMaquina = null;
     E.puzzlesResolvidos++;
-    const premio = Math.round(100 + 50 * qtdConstrucoes() + resta * 5);
+    const premio = Math.round((100 + 50 * qtdConstrucoes() + resta * 5) *
+      (talento('engenheiroChefe') ? 1.5 : 1));
     E.grana += premio; E.totalGanho += premio; E.totalGanhoCiclo += premio;
     toast(nomeMaquina(nome) + ' consertada na hora! +' + granaTxt(premio) + ' de bônus');
     flutuante('+' + granaTxt(premio));
     som(784, 0.14); setTimeout(() => som(1175, 0.24), 110);
     vibrar(70);
     ganharXP(40);
+    ganharXPSidney(40);
+    danificarBoss(70);
     posEvento();
   } else if (mensagem) toast(mensagem);
   atualizarHUD();
@@ -2117,7 +3572,16 @@ const CLIENTES = [
     requerTxt: 'Expansão + certificação + reputação 3,5/5' },
   { id: 'internacional', nome: 'Empresa internacional renomada', icone: 'globo', volume: 2000, prazoMin: 40, refugoMax: 0.02,
     bonusMult: 1.25, requer: () => construida('fernandaCare') && E.reputacao >= 4,
-    requerTxt: 'Planta Fernanda Care + reputação 4/5' }
+    requerTxt: 'Planta Fernanda Care + reputação 4/5' },
+  { id: 'redeHospitalar', nome: 'Rede hospitalar nacional', icone: 'cruzMedica', volume: 3500, prazoMin: 45, refugoMax: 0.018,
+    bonusMult: 1.35, requer: () => construida('centroPD') && E.certificacao && E.reputacao >= 4.2,
+    requerTxt: 'Centro de P&D + certificação + reputação 4,2/5' },
+  { id: 'saudePublica', nome: 'Programa de saúde pública', icone: 'banco', volume: 6000, prazoMin: 60, refugoMax: 0.015,
+    bonusMult: 1.45, requer: () => construida('centroExportacao') && E.reputacao >= 4.5,
+    requerTxt: 'Centro de exportação + reputação 4,5/5' },
+  { id: 'globalCare', nome: 'Global Care (mundial)', icone: 'globo', volume: 12000, prazoMin: 90, refugoMax: 0.012,
+    bonusMult: 1.6, requer: () => construida('campusFernandaCare') && E.reputacao >= 4.8,
+    requerTxt: 'Campus Fernanda Care + reputação 4,8/5' }
 ];
 function contratoNivelAtual() {
   let nivelAtual = -1;
@@ -2136,14 +3600,18 @@ function estrelasSVG() {
 }
 function propostaDe(cliente) {
   const volume = Math.round(cliente.volume * (0.8 + 0.1 * E.reputacao));
-  const bonus = Math.round(volume * valorPeca() * cliente.bonusMult);
+  const bonus = Math.round(volume * valorPeca() * cliente.bonusMult *
+    (1 + 0.05 * nivelJogador('ceo') + 0.02 * atributo('carisma')) *
+    (talento('negociador') ? 1.15 : 1));
   return { clienteId: cliente.id, clienteNome: cliente.nome, volume,
     prazoMin: cliente.prazoMin, refugoMax: cliente.refugoMax,
     bonus, multa: Math.round(bonus * 0.5) };
 }
 function capacidadeNoPrazo(prazoMin) {
   const automatica = pecasPorSegundo() * captura() * 60;
-  const manual = 6; /* você carregando na mão, peças/min aprox. */
+  const manual = 6 * (1 + 0.08 * nivelJogador('luvas') + 0.05 * atributo('agilidade')) *
+    (talento('maratonista') ? 1.5 : 1) * (estacaoAtual().id === 'inverno' ? 0.85 : 1) +
+    20 * nivelJogador('veiculo'); /* você + veículo entregando, peças/min aprox. */
   return (automatica + manual) * prazoMin;
 }
 function riscoContrato(proposta) {
@@ -2174,6 +3642,8 @@ function concluirContrato() {
   enfileirarRecompensa({ icone: 'contrato', titulo: 'Contrato entregue!',
     texto: c.clienteNome + ' recebeu tudo no prazo. Reputação subiu pra ' + estrelasTxt() + '.',
     grana: c.bonus, xp: 60 });
+  ganharXPSidney(50);
+  danificarBoss(90);
   sincronizarCena();
   posEvento();
   atualizarHUD();
@@ -2309,7 +3779,13 @@ const PRODUTOS = [
   { nome: 'App conectado', icone: 'celular', mult: 2.5, custo: 7000, tempoSeg: 240, refugoMax: 0.04,
     requer: 'testesQualidade', desc: 'Produto conectado ao app da paciente e da fisioterapeuta.' },
   { nome: 'Linha premium Fernanda Care', icone: 'flor', mult: 3.6, custo: 16000, tempoSeg: 360, refugoMax: 0.03,
-    requer: 'linhaCompleta', desc: 'Linha premium: design, app e calibração de excelência.' }
+    requer: 'linhaCompleta', desc: 'Linha premium: design, app e calibração de excelência.' },
+  { nome: 'Sensor inteligente', icone: 'cpu', mult: 4.6, custo: 120000, tempoSeg: 480, refugoMax: 0.025,
+    requer: 'centroPD', desc: 'Sensor que aprende com cada sessão de fisioterapia.' },
+  { nome: 'Plataforma de dados clínicos', icone: 'grafico', mult: 5.8, custo: 400000, tempoSeg: 720, refugoMax: 0.02,
+    requer: 'planta2', desc: 'Dados anonimizados ajudando clínicas a evoluir o tratamento.' },
+  { nome: 'Linha hospitalar Fernanda Care', icone: 'cruzMedica', mult: 7.2, custo: 1200000, tempoSeg: 1080, refugoMax: 0.015,
+    requer: 'campusFernandaCare', desc: 'Equipamento hospitalar completo, o topo do catálogo.' }
 ];
 function produtoMult() { return PRODUTOS[E.produtoNivel].mult; }
 function pesquisar(nivelAlvo) {
@@ -2554,12 +4030,25 @@ function garantirManutentores() {
     m.grau = Math.max(0, Math.min(4, m.grau || 0));
     m.xp = m.xp || 0;
     m.consertos = m.consertos || 0;
+    if (!m.nome || typeof m.nome !== 'string') {
+      const base = NOMES_EQUIPE[(i * 7 + ORDEM_ESPECIALIDADES.indexOf(m.especialidade) * 3) %
+        NOMES_EQUIPE.length];
+      const repetidos = E.manutentores.slice(0, i).filter(x => x.nome === base).length;
+      m.nome = repetidos ? base + ' ' + (repetidos + 1) : base;
+    }
+    if (!m.equipamentos || typeof m.equipamentos !== 'object') m.equipamentos = {};
+    if (!m.raridades || typeof m.raridades !== 'object') m.raridades = {};
+    EQUIP_EQUIPE.forEach(d => {
+      m.equipamentos[d.id] = Math.max(0, Math.min(d.max, Math.floor(m.equipamentos[d.id] || 0)));
+      m.raridades[d.id] = Math.max(0, Math.min(3, Math.floor(m.raridades[d.id] || 0)));
+    });
   });
   ORDEM_ESPECIALIDADES.forEach(tipo => {
     const melhoriaId = ESPECIALIDADES[tipo].melhoriaId;
     let qtd = E.manutentores.filter(m => m.especialidade === tipo).length;
     while (qtd < nivel(melhoriaId)) {
-      E.manutentores.push({ especialidade: tipo, grau: 0, xp: 0, consertos: 0 });
+      E.manutentores.push({ especialidade: tipo, grau: 0, xp: 0, consertos: 0,
+        equipamentos: equipamentosZerados(), raridades: equipamentosZerados() });
       qtd++;
     }
     if (nivel(melhoriaId) < qtd) E.niveis[melhoriaId] = qtd; /* autocura contagem */
@@ -2573,7 +4062,7 @@ function creditarConsertoManutentor(indice) {
   const alvo = (Number.isInteger(indice) && E.manutentores[indice])
     ? E.manutentores[indice]
     : E.manutentores.slice().sort((a, b) => a.grau - b.grau || a.xp - b.xp)[0];
-  alvo.xp++;
+  alvo.xp += multEquipe(alvo).xp; /* tablet/curso/EPI/líder nato */
   alvo.consertos++;
   const prox = PROMOCAO[alvo.grau];
   if (prox && alvo.xp >= prox.xp) {
@@ -2589,6 +4078,7 @@ function promoverManutentor(indice) {
   if (m.xp < promo.xp || E.grana < promo.custo) return;
   E.grana -= promo.custo;
   m.grau++;
+  tocarSom('promover');
   toast(nomeManutentor(indice) + ' promovido a ' + GRAUS_MANUTENTOR[m.grau].nome + '! ' +
     GRAUS_MANUTENTOR[m.grau].conserto + ' · salário ' + granaTxt(salarioManutentor(m)) + '/min.');
   som(784, 0.14); setTimeout(() => som(1175, 0.24), 110);
@@ -2633,7 +4123,7 @@ function renderOS() {
         (os.status === 'em atendimento' ? 'em atendimento' : 'a caminho')
       : semEsp
         ? 'Aguardando — sem ' + esp.nome.toLowerCase() + ' contratado! Contrate no menu Upgrades ou conserte você'
-        : '⏳ aguardando na fila — ' + esp.plural.toLowerCase() + ' ocupados';
+        : 'Aguardando na fila — ' + esp.plural.toLowerCase() + ' ocupados';
     const item = document.createElement('div');
     item.className = 'item os-item ' + esp.classe + (semEsp ? ' os-sem-especialista' : '');
     item.innerHTML = '<div class="icone ' + esp.classe + '">' + iconeSVG(esp.icone) + '</div>' +
@@ -2668,7 +4158,8 @@ function renderOS() {
   }
 }
 
-/* ---------- equipe agrupada por especialidade ---------- */
+/* ---------- equipe agrupada por especialidade (cards expansíveis) ---------- */
+const equipeExpandidos = new Set(); /* índices com detalhe aberto (sessão) */
 function renderEquipe() {
   const box = $('lista-equipe');
   if (!box) return;
@@ -2677,8 +4168,9 @@ function renderEquipe() {
   const intro = document.createElement('p');
   intro.className = 'mini';
   intro.textContent = E.manutentores.length
-    ? 'Cada especialista só atende OS da área dele. Promoção (grau) continua aqui: ' +
-      'conserto mais rápido, salário maior. Contratar é no menu Upgrades (após a injetora).'
+    ? 'Cada especialista só atende OS da área dele. Toque em "Evoluções" pra equipar ' +
+      'cada pessoa (ferramentas, tablet, curso, EPI, patinete, maleta) e refinar raridades. ' +
+      'Promoção de grau continua aqui. Contratar é no menu Upgrades (após a injetora).'
     : 'Ninguém contratado ainda. Contrate no menu Upgrades (após a injetora): eletricista, ' +
       'mecânico e programador de automação — cada um só atende OS da área dele.';
   box.appendChild(intro);
@@ -2702,27 +4194,92 @@ function renderEquipe() {
       const grau = GRAUS_MANUTENTOR[m.grau];
       const promo = PROMOCAO[m.grau];
       const osAtual = E.ordensServico.find(os => os.responsavelIndice === i);
+      const mult = multEquipe(m);
+      const expandido = equipeExpandidos.has(i);
       const item = document.createElement('div');
-      item.className = 'item ' + esp.classe;
+      item.className = 'item funcionario ' + esp.classe;
       item.innerHTML = '<div class="icone ' + esp.classe + '">' + iconeSVG(esp.icone) + '</div>' +
-        '<div class="info"><div class="nome">' + nomeManutentor(i) + ' · ' + iconeSVG(grau.icone) + ' ' + grau.nome + '</div>' +
+        '<div class="info"><div class="nome">' + nomeManutentor(i) + ' · ' + esp.nome +
+        ' · ' + iconeSVG(grau.icone) + ' ' + grau.nome + '</div>' +
         '<div class="desc">' + grau.conserto + ' · salário ' + granaTxt(salarioManutentor(m)) + '/min · ' +
-        m.consertos + ' consertos · XP ' + m.xp + (promo ? '/' + promo.xp : ' (grau máximo)') + '</div>' +
+        m.consertos + ' consertos · XP ' + Math.floor(m.xp) + (promo ? '/' + promo.xp : ' (grau máximo)') + '</div>' +
+        '<div class="desc">Equipamentos: conserto x' + mult.velocidade.toFixed(2).replace('.', ',') +
+        ' · XP x' + mult.xp.toFixed(2).replace('.', ',') +
+        ' · qualidade +' + (mult.qualidade * 100).toFixed(1).replace('.', ',') + '%</div>' +
         '<div class="desc">' + (osAtual
           ? (osAtual.status === 'em atendimento' ? 'Atendendo' : 'A caminho da') +
-            ' OS #' + osAtual.numero + ' · ' + osAtual.maquinaNome
+            ' OS #' + osAtual.numero + ' · ' + osAtual.maquinaNome + ' — ' + osAtual.falha
           : 'Livre, aguardando OS da área') + '</div>' +
         (promo ? '<div class="progresso"><div style="width:' +
           Math.min(100, m.xp / promo.xp * 100) + '%"></div></div>' : '') + '</div>';
+      const botoes = document.createElement('div');
+      botoes.className = 'contrato-botoes';
+      const btnEvol = document.createElement('button');
+      btnEvol.className = 'comprar recusar';
+      btnEvol.textContent = expandido ? 'Fechar evoluções' : 'Evoluções';
+      btnEvol.setAttribute('data-equipe-detalhe', String(i));
+      btnEvol.setAttribute('aria-expanded', expandido ? 'true' : 'false');
+      btnEvol.addEventListener('click', () => {
+        if (equipeExpandidos.has(i)) equipeExpandidos.delete(i);
+        else equipeExpandidos.add(i);
+        tocarSom('clique');
+        atualizarLoja();
+      });
+      botoes.appendChild(btnEvol);
       if (promo) {
         const btn = document.createElement('button');
         btn.className = 'comprar';
         btn.textContent = 'Promover a ' + GRAUS_MANUTENTOR[m.grau + 1].nome + '\n' + granaTxt(promo.custo);
         btn.disabled = m.xp < promo.xp || E.grana < promo.custo;
+        if (!btn.disabled) btn.classList.add('pode-comprar');
         btn.addEventListener('click', () => promoverManutentor(i));
-        item.appendChild(btn);
+        botoes.appendChild(btn);
       }
+      item.appendChild(botoes);
       box.appendChild(item);
+      if (expandido) {
+        const detalhe = document.createElement('div');
+        detalhe.className = 'equipe-detalhe ' + esp.classe;
+        detalhe.setAttribute('data-equipe-evolucoes', String(i));
+        EQUIP_EQUIPE.forEach(def => {
+          const n = nivelEquipEquipe(m, def.id);
+          const rar = raridadeEquipe(m, def.id);
+          const linha = document.createElement('div');
+          linha.className = 'item equip-linha ' + RARIDADES[rar].classe + '-borda';
+          linha.innerHTML = '<div class="icone">' + iconeSVG(def.icone) + '</div>' +
+            '<div class="info"><div class="nome">' + def.nome +
+            (n > 0 ? ' <span class="nivel">Nv ' + n + '</span>' + badgeRaridade(rar) : '') + '</div>' +
+            '<div class="desc">' + def.efeito(n) +
+            (n < def.max ? ' → próximo: ' + def.efeito(n + 1) : ' (máximo)') + '</div></div>';
+          const btns = document.createElement('div');
+          btns.className = 'contrato-botoes';
+          const btn = document.createElement('button');
+          btn.className = 'comprar';
+          btn.setAttribute('data-evoluir-equipe', i + ':' + def.id);
+          if (n >= def.max) { btn.textContent = 'MÁXIMO'; btn.disabled = true; btn.classList.add('maximo'); }
+          else {
+            const custo = custoEquipEquipe(def, m);
+            btn.textContent = 'Evoluir\n' + granaTxt(custo);
+            btn.disabled = E.grana < custo;
+            if (E.grana >= custo) btn.classList.add('pode-comprar');
+            btn.addEventListener('click', () => comprarEquipEquipe(i, def.id));
+          }
+          btns.appendChild(btn);
+          if (n > 0 && rar < 3) {
+            const refinar = document.createElement('button');
+            refinar.className = 'comprar recusar';
+            refinar.setAttribute('data-refinar-equipe', i + ':' + def.id);
+            refinar.textContent = 'Refinar p/ ' + RARIDADES[rar + 1].nome + '\n' +
+              granaTxt(custoRefinar(n, rar));
+            refinar.disabled = E.grana < custoRefinar(n, rar);
+            refinar.addEventListener('click', () => refinarRaridadeEquipe(i, def.id));
+            btns.appendChild(refinar);
+          }
+          linha.appendChild(btns);
+          detalhe.appendChild(linha);
+        });
+        box.appendChild(detalhe);
+      }
     });
   });
 }
@@ -2846,6 +4403,7 @@ setInterval(() => {
              E.proximoEventoAleatorio && Date.now() >= E.proximoEventoAleatorio) {
     iniciarEventoAleatorio();
   }
+  verificarBossTick();
   atualizarHUD();
 }, 1000);
 setInterval(salvar, 5000);
@@ -2861,7 +4419,8 @@ if (!E.proximoEvento) agendarPedidoUrgente(150, 240);
 if (!E.proximoEventoAleatorio) E.proximoEventoAleatorio = Date.now() + (360 + Math.random() * 300) * 1000;
 montarLoja();
 mostrarTutorial();
-$('btn-som').innerHTML = iconeSVG(E.som ? 'som' : 'mudo') + ' Som: ' + (E.som ? 'ligado' : 'desligado');
+atualizarBotoesSom();
+aplicarAcessibilidade();
 atualizarHUD();
 
 let ok3d = false;
@@ -2881,7 +4440,7 @@ if (ok3d) {
 (function offline() {
   const liquida = producaoPorSegundo(true) - Math.max(0, custosPorMinuto()) / 60;
   if (liquida <= 0 || !E.ultimo) return;
-  const segundosFora = Math.min((Date.now() - E.ultimo) / 1000, 8 * 3600);
+  const segundosFora = Math.min((Date.now() - E.ultimo) / 1000, offlineCapSeg());
   if (segundosFora < 120) return;
   const ganho = liquida * segundosFora;
   E.grana += ganho;
@@ -2905,8 +4464,8 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').then(reg => { reg.update(); }).catch(() => {});
   let recarregouSW = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (recarregouSW || sessionStorage.getItem('usina-sw-reload') === '7') return;
-    recarregouSW = true; sessionStorage.setItem('usina-sw-reload', '7');
+    if (recarregouSW || sessionStorage.getItem('usina-sw-reload') === '8') return;
+    recarregouSW = true; sessionStorage.setItem('usina-sw-reload', '8');
     location.reload();
   });
 }
