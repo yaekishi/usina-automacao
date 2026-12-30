@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Usina de Automação 3D</title>
-<meta name="theme-color" content="#0b0714">
+<title>Fernanda Care — Usina de Automação</title>
+<meta name="theme-color" content="#1b0b24">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="image.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,14 +17,29 @@
 
   <header id="hud">
     <div class="hud-item" id="hud-grana">💰 R$ 0</div>
-    <div class="hud-item" id="hud-carregando">▭ 0/3 · ⚙️ 0/3</div>
+    <div class="hud-item" id="hud-carregando">🧩 0/3 · ⚙️ 0/3</div>
     <div class="hud-item" id="hud-producao">🏭 R$ 0/min</div>
+    <div class="hud-item" id="hud-fase">🌱 Terreno vazio</div>
   </header>
+  <div id="hud2">
+    <div class="hud-chip" id="hud-missao">🎯 —</div>
+    <div class="hud-chip" id="hud-evento" hidden>🚨 —</div>
+    <div class="hud-chip" id="hud-oee">📊 OEE —</div>
+    <div class="hud-chip" id="hud-energia">⚡ R$ 0/min</div>
+    <div class="hud-chip buff" id="hud-buff" hidden>🐾 —</div>
+    <div class="hud-chip" id="hud-contrato" hidden>📝 —</div>
+    <div class="hud-chip" id="hud-divida" hidden>🏦 —</div>
+  </div>
+  <div id="xp-barra" aria-label="Nível da empresa">
+    <span id="xp-texto">⭐ Nv 1</span>
+    <div id="xp-trilho"><div id="xp-preenchimento"></div></div>
+  </div>
 
-  <div id="fluxo" aria-label="Fluxo da cadeia produtiva"></div>
+  <div id="fluxo" aria-label="Fluxo de produção"></div>
+  <div id="alerta-quebra" hidden>⚠️ Máquina quebrada!</div>
 
   <div id="tutorial">
-    <span id="tutorial-texto">📦 Pegue chapas de aço na DOCA → alimente a PRENSA → a linha produz a peça → venda</span>
+    <span id="tutorial-texto">🌱 Terreno vazio! Pegue componentes na pilha do fornecedor e monte na bancada</span>
     <button id="tutorial-fechar" aria-label="Fechar tutorial">✕</button>
   </div>
 
@@ -34,8 +49,13 @@
     <div id="joystick-base"><div id="joystick-bolinha"></div></div>
   </div>
 
-  <button id="btn-loja">🛠️<span>Evoluções</span></button>
-  <div id="versao">Versão v4</div>
+  <div id="zoom" aria-label="Zoom da câmera">
+    <button id="btn-zoom-mais" aria-label="Aproximar câmera">+</button>
+    <button id="btn-zoom-menos" aria-label="Afastar câmera">−</button>
+  </div>
+
+  <button id="btn-loja">🏗️<span>Construir</span></button>
+  <div id="versao">Versão v5</div>
 
   <div id="fallback" hidden>
     <div id="fallback-caixa">
@@ -49,19 +69,75 @@
 <div id="loja" hidden>
   <div id="loja-caixa">
     <div id="loja-topo">
-      <h2>🛠️ Evoluções da fábrica</h2>
+      <h2>🌸 Fernanda Care</h2>
       <div id="loja-grana">💰 R$ 0</div>
       <button id="loja-fechar" aria-label="Fechar loja">✕</button>
     </div>
-    <p class="mini">Automatize a cadeia: alimentador, prensa, robôs industriais de solda/pintura/montagem, scanner, paletizador e AGV — cada compra aparece trabalhando em 3D.</p>
-    <div id="lista-evolucoes"></div>
+    <p class="mini">Equipamentos de fisioterapia pélvica — biofeedback, eletroestimulação e acessórios — para clínicas parceiras. Construa a planta do zero, etapa por etapa: cada obra aparece no terreno em 3D.</p>
+
+    <div id="evento-box"></div>
+    <div class="categoria">🏗️ Construção</div>
+    <div id="secao-construcao"></div>
+
+    <div class="categoria">🛠️ Melhorias</div>
+    <div id="lista-melhorias"></div>
+
+    <div class="categoria">📝 Contratos</div>
+    <div id="lista-contratos"></div>
+
+    <div class="categoria">🔬 P&D — produtos</div>
+    <div id="lista-pd"></div>
+
+    <div class="categoria">📣 Marketing</div>
+    <div id="lista-marketing"></div>
+
+    <div class="categoria">🏦 Banco</div>
+    <div id="lista-banco"></div>
+
+    <div class="categoria">🧑‍🔧 Equipe de manutenção</div>
+    <div id="lista-equipe"></div>
+
+    <div class="categoria">🎯 Missão atual</div>
+    <div id="lista-missoes"></div>
+    <div class="categoria">📅 Missões diárias</div>
+    <div id="lista-diarias"></div>
+
+    <div class="categoria">🏆 Conquistas</div>
+    <div id="lista-conquistas"></div>
+
+    <div class="categoria">📊 Estatísticas</div>
+    <div id="estatisticas"></div>
+
+    <div class="categoria">💎 Prestígio — Nova planta</div>
+    <div id="prestigio-box"></div>
+
     <div id="loja-rodape">
       <button id="btn-som" class="btn">🔊 Som: ligado</button>
       <button id="btn-reset" class="btn perigo">🗑️ Recomeçar do zero</button>
-      <p class="mini">Progresso salvo automaticamente neste aparelho. Automações produzem mesmo com o jogo fechado (até 8h).</p>
+      <p class="mini">Progresso salvo automaticamente neste aparelho (save novo da v5). Automações produzem mesmo com o jogo fechado (até 8h, já descontando energia e salários).</p>
     </div>
   </div>
 </div>
+
+<div id="recompensa" hidden><div id="recompensa-caixa">
+  <div id="recompensa-icone">🎁</div>
+  <h2 id="recompensa-titulo">Recompensa!</h2>
+  <p id="recompensa-texto"></p>
+  <div id="recompensa-valor"></div>
+  <button id="recompensa-coletar" class="btn grande">Coletar</button>
+</div></div>
+
+<div id="puzzle" hidden><div id="puzzle-caixa">
+  <div id="puzzle-topo">
+    <h2 id="puzzle-titulo">🔧 Quebra grande!</h2>
+    <div id="puzzle-timer">⏱️ 60s</div>
+    <button id="puzzle-fechar" aria-label="Fechar e deixar o conserto normal">✕</button>
+  </div>
+  <p id="puzzle-instrucao"></p>
+  <div id="puzzle-area"></div>
+  <div id="puzzle-erros"></div>
+  <button id="puzzle-manutentor" class="btn" hidden>🧑‍🔧 Deixar pro manutentor</button>
+</div></div>
 
 <div id="modal" hidden><div id="modal-caixa">
   <h2 id="modal-titulo"></h2><p id="modal-texto"></p>

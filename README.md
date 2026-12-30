@@ -1,55 +1,159 @@
-# 🏭 Usina de Automação 3D
+# 🌸 Fernanda Care — Usina de Automação 3D (v5)
 
-Jogo idle 3D do Sidney: você é o operador de capacete andando pela fábrica.
-Agora a fábrica tem **motivo pra produzir**: uma cadeia produtiva completa,
-igual linha de montagem de verdade.
+Jogo idle 3D do Sidney, homenagem à Fernanda: você começa num **terreno
+vazio** com uma bancada manual e constrói, obra por obra, a **Fernanda Care**
+— fábrica de equipamentos de fisioterapia pélvica (dispositivos de
+biofeedback/eletroestimulação e acessórios) para clínicas parceiras.
+Tom respeitoso e profissional, visual rosa/roxo suave com neon.
 
-## A cadeia produtiva (v4)
-```
-📦 Doca (chapas de aço) → 🏭 Prensa → 🦾 Robô de solda → 🎨 Robô de pintura
-→ 🔧 Robô de montagem + 🔍 Scanner de qualidade → ⚙️ Peça pronta → 💰 Venda
-```
-- O caminhão do fornecedor entrega **chapas de aço** na doca. No início,
-  **você** pega as chapas, carrega até a prensa (anel laranja) e alimenta a linha.
-- A prensa estampa a carroceria, que anda pela linha: solda, pintura
-  (sai colorida), montagem (ganha rodas) e inspeção a laser.
-- No fim, a **peça pronta** aparece na saída: pegue e venda no balcão verde.
-- Sem robô, cada posto é uma **bancada manual** (lenta, peça vale menos).
-  O holograma mostra onde o robô industrial vai nascer.
+**Save novo** (`localStorage`, chave `usina-automacao-v5`), **sem migração**:
+começar do nada é o ponto da v5. Reset volta ao terreno vazio.
 
-## Robôs industriais
-Braço articulado de verdade — base giratória, ombro, cotovelo, pulso e
-ferramenta — trabalhando em cada posto:
-- 🦾 **Robô de solda**: tocha com faísca soldando a carroceria (+35% no valor/peça)
-- 🎨 **Robô de pintura**: pistola com spray colorido na cabine (+45%)
-- 🤖 **Robô de montagem**: parafusadeira montando rodas e acabamento (+35%)
-- 🧱 **Robô paletizador**: garra empilhando caixas no palete e despachando
-- 🛒 **AGV**: veículo guiado levando paletes de até 5 peças pra venda
+## Fase 0 — terreno vazio
+Só bancada manual, pilha de componentes do fornecedor (silicone médico +
+eletrônica) e mesinha de venda pra clínica. Loop: pegar componentes →
+montar na bancada → produto simples (base R$ 8) → vender.
 
-## Como joga
-- **Ande** com o joystick na tela (celular) ou **WASD/setas** (PC). A câmera segue você.
-- HUD: grana, chapas/peças carregando (▭ x/cap · ⚙️ x/cap), produção em R$/min
-  e a **barra do fluxo** (Chapa → Prensa → Solda → Pintura → Qualidade → Peça → Venda),
-  com o valor atual da peça. Etapa automatizada acende em verde.
-- **🛠️ Evoluções** por categoria: 🚶 Você (mochila, botas, ferramentas) ·
-  🏭 Cadeia produtiva (alimentador de chapas, prensa maior, robôs de
-  solda/pintura/montagem, scanner) · 📦 Logística (esteira, paletizador,
-  AGV, caminhão) · 🏢 Planta inteira (segunda linha, PLC, linha completa,
-  Fábrica Scania). Cada compra aparece animada em 3D.
-- **Valor da peça** sobe com a qualidade: solda, pintura, montagem e scanner
-  somam bônus; linha completa dobra o valor.
-- **Idle de verdade**: com alimentador + esteira/paletizador/AGV a fábrica
-  produz e vende sozinha — e com o jogo fechado, até **8h** offline (popup ao voltar).
-- Progresso salvo automaticamente (`localStorage`, chave `usina-automacao-v4`).
-  **Save da v3 é migrado**: robô coletor vira paletizador, soldador vira robô
-  de solda, e quem já tinha automação ganha o alimentador pra linha não parar.
-- Som (toggle na loja), vibração ao pegar/entregar/vender/comprar.
-- Se o Three.js (CDN unpkg three@0.149.0) ou o WebGL falhar, aparece uma
-  mensagem clara com botão de tentar de novo.
+## Construções (sequenciais, cada compra constrói no terreno)
+| # | Obra | Custo | Efeito principal |
+|---|------|-------|------------------|
+| 1 | 🏠 Galpão | R$ 60 | sai do terreno vazio |
+| 2 | 💉 Injetora de silicone médico | R$ 150 | produto vale +35% |
+| 3 | 🎢 Esteira | R$ 300 | liga as etapas, captura venda |
+| 4 | 📥 Alimentador | R$ 450 | com a esteira, produz sozinha |
+| 5 | 🦾 Robô de solda de placa | R$ 800 | placa eletrônica, +45% |
+| 6 | 🧼 Sala limpa | R$ 1.200 | refugo 12% → 6% |
+| 7 | 🤖 Robô de montagem precisa | R$ 1.800 | +45% |
+| 8 | 🔍 Testes e calibração | R$ 2.600 | refugo → 2,5% |
+| 9 | 📦 Robô de embalagem | R$ 3.400 | captura mais venda |
+| 10 | 🛒 AGV autônomo | R$ 5.000 | lotes de 5 pra expedição |
+| 11 | 🏭 Expansão | R$ 7.500 | linha +40%, libera PLC |
+| 12 | ✨ Linha completa | R$ 11.000 | valor do produto dobra |
+| 13 | 🌸 Planta Fernanda Care | R$ 18.000 | renda automática pesada |
+
+A loja (**🏗️ Construir**) mostra a **próxima obra em destaque** (custo,
+descrição, barra de progresso) e as seguintes bloqueadas 🔒 em ordem.
+O HUD mostra fase/próxima obra com progresso (`🏗️ Próxima obra: Injetora ·
+R$ 90/150`), grana, carregando, produção líquida/min, missão atual, OEE,
+energia/salários, buffs, contrato ativo e dívida. A barra de fluxo reflete
+só as etapas já construídas.
+
+## Melhorias repetíveis
+Desbloqueiam conforme constrói: mochila/botas/ferramentas sempre; painel
+solar e preventivos (gerador, nobreak, para-raios, sprinklers) após o
+galpão; injetora maior, **manutentor** (anda até a máquina quebrada e
+conserta sozinho), **treinamento de manutentor** (sênior/especialista),
+preventiva e estoque de peças após a injetora; esteira rápida, alimentador
+turbo, níveis dos robôs, **cortina de luz** (scanner de segurança: sem ela
+o robô para se você chegar perto; com ela só reduz), AGV extra, **PLC**
+após a expansão, sincronizar linha e ampliar a Fernanda Care.
+Nível de construção (`E.construcoes`) é separado de nível de melhoria
+(`E.niveis`).
+
+## Mundo e controles
+Mundo maior com áreas (doca, produção, expedição, estacionamento, rua) e
+ambiente animado — isso vive em `cena3d.js`, com colisão nas construções.
+Ande com o **joystick** (celular) ou **WASD/setas** (PC). **Zoom**: botões
++/− na tela, **pinça** no celular ou **roda do mouse** no PC.
+
+## Sistemas
+- **Valor do produto** sobe com etapas construídas, ferramentas, P&D,
+  reputação, prestígio e buffs. Produção/offline (cap **8h**, líquida de
+  custos) só com automações construídas (alimentador + esteira/embalagem/
+  AGV; planta Fernanda Care é passiva).
+- **Qualidade/refugo**: 12% → 6% (sala limpa) → 2,5% (testes); afeta
+  produção teórica e o **OEE** do HUD (disponibilidade × performance ×
+  qualidade).
+- **Energia e salários**: custo/min conforme máquinas construídas e nº de
+  operadores (cresce com as obras) + manutentores, descontado por segundo
+  (grana nunca fica negativa) com aviso discreto a cada minuto. Painel
+  solar corta R$ 10/min por nível e pode virar crédito.
+- **Turnos**: dia x1, tarde x1,1, noite x1,25 com equipe (≥3 operadores)
+  ou x0,85 sem.
+- **Quebras/manutenção**: alerta vermelho piscando + alarme; manutentores
+  consertam sozinhos. **Graus de formação** individuais (seção Equipe):
+  Aprendiz → Técnico → Técnico Sênior → Especialista em Automação →
+  Engenheiro de Manutenção — conserto mais rápido e quebra maior por grau,
+  salário/min maior; promoção paga + XP de consertos feitos
+  (`maquinaConsertada(nome, porManutentor)` credita a experiência). **Quebra grande** abre minigame (ligar fios,
+  sequência do painel, válvulas na ordem, achar o componente defeituoso),
+  dificuldade sobe com as construções, timer de 60s, bônus por rapidez;
+  3 erros/fechar = conserto normal; botão "Deixar pro manutentor".
+- **Pedido urgente de clínica**: periódico, venda X em 2 min pagando
+  **dobrado**, timer no HUD; entregar gira a **roleta** (grana, buff x2 ou
+  produtos grátis).
+- **Eventos aleatórios** (máx. 1 ativo, nunca no início): queda de energia,
+  tempestade, incêndio, curto-circuito, vazamento, falta de matéria-prima,
+  greve do fornecedor, auditoria de qualidade (multa ou certificação/
+  bônus conforme o refugo), funcionário doente, demanda viral (preço
+  +50%) e guerra de preço (preço −30%, opção de baixar preço pra manter
+  volume). Preventivos reduzem/anulam; resolver no ponto da cena (ou pagar
+  na loja) dá recompensa.
+- **Ravena mascote** 🐾: carinho dá +50% no valor por 2 min (buff no HUD).
+- **Missões sequenciais** (18, com recompensa), **missões diárias** (3/dia
+  geradas por data), **conquistas** com troféus 🥉🥈🥇🏆, **baús** por
+  marcos de produção (100/500/2.000/10.000/50.000), **streak** de retorno
+  diário, **nível da empresa** (XP por vender/construir/missões, barra no
+  HUD, prêmio ao subir) e popup de recompensa reutilizável com fila.
+- **Contratos progressivos**: escada de clientes — farmácia do bairro →
+  lojinha → clínica pequena → rede de clínicas → hospital → distribuidora
+  nacional → empresa internacional renomada. Propostas com volume, refugo
+  máximo, prazo, bônus e multa; aceitar/recusar; toda venda conta pro
+  contrato ativo (progresso no HUD); concluir paga bônus e sobe a
+  **reputação** (0–5★, afeta preço e propostas), atrasar multa e derruba.
+  Aviso de capacidade estima se a produção atual dá conta (🟢/🟡/🔴 risco).
+  **Certificação de qualidade** (R$ 3.000, testes + refugo ≤4%) destrava
+  hospital/distribuidora. Contrato é acelerador, não obrigação.
+- **P&D**: acessório básico → biofeedback v1 → eletroestimulação → app
+  conectado → linha premium (x1 → x3,6 no valor), cada pesquisa custa
+  grana + tempo e exige construção/refugo máximo.
+- **Marketing**: rede social (+30% preço/5 min), feira de saúde (+50%/10
+  min e +0,2★) e parceria com clínicas (permanente, +8%/nível e +0,1★).
+- **Empréstimo bancário**: limite conforme construções/reputação/nível
+  (após o galpão), juros 1,2%/min, parcela automática de 3%/min, quitar
+  quando quiser; atraso sobe juros e derruba reputação. Dívida no HUD.
+- **Prestígio "Nova planta"** 💎: após a planta Fernanda Care (ou R$ 60 mil
+  no ciclo), reseta construções/melhorias/grana por **chips permanentes**
+  (+10% valor/produção cada). Mantém conquistas, nível, estatísticas,
+  reputação, certificação, P&D e parcerias.
+- **Estatísticas** na loja: produtos, grana total, construções, tempo
+  jogado, OEE, refugo, quebras/consertos/puzzles, eventos, contratos,
+  reputação, produto atual, dívida e prestígios.
+
+## Balanceamento (curva testada em simulação)
+Produção líquida teórica por estágio (sem melhorias): alimentador+esteira
+≈ R$ 65/min → solda R$ 84 → sala limpa R$ 99 → montagem R$ 170 → testes
+R$ 202 → embalagem R$ 430 → AGV R$ 546 → expansão R$ 826 → linha completa
+R$ 1.714 → planta Fernanda Care ≈ R$ 2.666/min. Somando venda manual,
+missões, contratos, pedidos urgentes e P&D, cada obra leva ~2–12 min de
+jogo ativo: do terreno vazio à planta completa em ~1h30 de jogo ativo
+(menos com empréstimo/marketing), **sem parede morta** — e o idle/offline
+(cap 8h) carrega o resto. Energia+salários ficam abaixo de ~5% da receita
+em todos os estágios; empréstimo acelera sem quebrar (juros > retorno de
+ficar parado).
+
+## Interface com a cena (`cena3d.js`, não editado aqui)
+- Hooks: `tentarPegarChapa()`, `entregarChapas(max)`, `tentarPegar()`,
+  `venderCarregadas()`, `vendaAutomatica(origem, qtd)`,
+  `maquinaQuebrou(idNome)`, `maquinaConsertada(idNome)`,
+  `quebraGrande(idNome)`, `ravenaBonus()`, `eventoResolvido(tipo)`.
+- `Cena3D.iniciar(container, hooks)`, `Cena3D.definirMovimento(x, z)`,
+  `Cena3D.ajustarZoom(-1|1)` (botões +/−).
+- `Cena3D.sincronizar(estadoVisual)` e, ao construir,
+  `Cena3D.construir(id, estadoVisual)` (animação de obra), com
+  `estadoVisual = {niveis, construcoes, proxima, carregando, chapas,
+  prestigio, contratoNivel, reputacao, certificacao, produtoNivel,
+  manutentores: [{grau: 0..4}]}`
+  (`chapas` = componentes; `niveis.manutentorSenior` espelha o treinamento).
+- Opcionais chamados se existirem: `Cena3D.eventoVisual(tipo, ativo)`
+  (pedido urgente e eventos aleatórios) e `Cena3D.puzzleResolvido(bool)`.
 
 ## Arquivos
-`index.html`, `style.css`, `app.js` (economia, loja, controles, save/migração),
-`cena3d.js` (mundo 3D: cadeia produtiva, robôs industriais, AGV, esteira…),
-`manifest.webmanifest`, `sw.js` (network-first, cache `usina-automacao-v4`).
+`index.html`, `style.css` (rosa/roxo + neon), `app.js` (economia, loja,
+HUD, missões/recompensas, contratos, P&D, marketing, banco, eventos,
+puzzles, save v5), `cena3d.js` (mundo 3D), `manifest.webmanifest`,
+`sw.js` (network-first, cache `usina-automacao-v5`).
 Publicar igual aos outros apps: repo público no GitHub + Pages. Falta o
 `image.png` (ícone) subir pelo Sidney, pois o conector não sobe binário.
+Se o Three.js (CDN unpkg three@0.149.0) ou o WebGL falhar, aparece uma
+mensagem clara com botão de tentar de novo.
