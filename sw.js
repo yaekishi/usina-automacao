@@ -1,8 +1,11 @@
-const CACHE = 'usina-automacao-v6';
+const CACHE = 'usina-automacao-v7';
+const ARQUIVOS = ['./', 'index.html', 'style.css?v=7', 'app.js?v=7',
+  'cena3d.js?v=7', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
   e.waitUntil(caches.open(CACHE).then(c =>
-    c.addAll(['./', 'index.html', 'style.css', 'app.js', 'cena3d.js', 'manifest.webmanifest'])));
+    Promise.all(ARQUIVOS.map(u =>
+      fetch(u, { cache: 'no-store' }).then(r => c.put(u, r)).catch(() => {})))));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
@@ -10,13 +13,18 @@ self.addEventListener('activate', e => {
     .then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
+  if (e.request.method !== 'GET') return;
+  /* no-store: nunca misturar arquivo velho do cache HTTP com novo
+     (era a causa do HUD gigante/cena preta na v6) */
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, { cache: 'no-store' })
       .then(r => {
-        const cp = r.clone();
-        caches.open(CACHE).then(c => c.put(e.request, cp));
+        if (r && r.ok && new URL(e.request.url).origin === self.location.origin) {
+          const cp = r.clone();
+          caches.open(CACHE).then(c => c.put(e.request, cp));
+        }
         return r;
       })
-      .catch(() => caches.match(e.request))
+      .catch(() => caches.match(e.request, { ignoreSearch: true }))
   );
 });

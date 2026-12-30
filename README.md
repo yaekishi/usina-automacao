@@ -197,3 +197,13 @@ Publicar igual aos outros apps: repo público no GitHub + Pages. Falta o
 `image.png` (ícone) subir pelo Sidney, pois o conector não sobe binário.
 Se o Three.js (CDN unpkg three@0.149.0) ou o WebGL falhar, aparece uma
 mensagem clara com botão de tentar de novo.
+
+## v7 — correção do bug grave da v6
+Causa raiz: mistura de versões em cache no iPhone (HTML novo + style.css/app.js
+velhos do cache HTTP/SW). Sem o CSS novo, os SVGs sem tamanho explícito
+esticavam (HUD/menus gigantes sobrepostos) e a cena não iniciava (tela preta,
+botões mortos). Correções: CSS crítico inline no index, width/height explícitos
+em todos os SVGs, assets com ?v=7, SW network-first com cache:'no-store',
+update+reload único ao trocar de SW, iniciar() da cena e init do app em
+try/catch (fallback em vez de tela preta), render imediato e resize forçado.
+Save continua na chave v6 (progresso preservado).

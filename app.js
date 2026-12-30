@@ -104,7 +104,7 @@ const ICONES = {
   roleta: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.2"/><path d="M12 3.5v6.3M12 14.2v6.3M3.5 12h6.3M14.2 12h6.3M6 6l4.4 4.4M13.6 13.6L18 18M18 6l-4.4 4.4M10.4 13.6L6 18"/>'
 };
 function iconeSVG(nome, classe) {
-  return '<svg class="ic' + (classe ? ' ' + classe : '') + '" viewBox="0 0 24 24" fill="none" ' +
+  return '<svg class="ic' + (classe ? ' ' + classe : '') + '" width="18" height="18" viewBox="0 0 24 24" fill="none" ' +
     'stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ' +
     'aria-hidden="true" focusable="false">' + (ICONES[nome] || ICONES.engrenagem) + '</svg>';
 }
@@ -2854,6 +2854,7 @@ window.addEventListener('beforeunload', salvar);
 
 /* ---------- início ---------- */
 carregar();
+if (!isFinite(E.grana) || E.grana < 0) E.grana = 0;
 if (E.eventoAleatorio && Date.now() > E.eventoAleatorio.terminaEm) E.eventoAleatorio = null;
 gerarDiarias();
 if (!E.proximoEvento) agendarPedidoUrgente(150, 240);
@@ -2863,9 +2864,11 @@ mostrarTutorial();
 $('btn-som').innerHTML = iconeSVG(E.som ? 'som' : 'mudo') + ' Som: ' + (E.som ? 'ligado' : 'desligado');
 atualizarHUD();
 
-const ok3d = window.Cena3D && Cena3D.iniciar($('cena3d'), hooks);
+let ok3d = false;
+try { ok3d = !!(window.Cena3D && Cena3D.iniciar($('cena3d'), hooks)); }
+catch (e) { ok3d = false; }
 if (ok3d) {
-  sincronizarCena();
+  try { sincronizarCena(); } catch (e) { /* cena segue sem sync inicial */ }
   if (E.evento && Cena3D.eventoVisual) Cena3D.eventoVisual('pedidoUrgente', true);
   if (E.eventoAleatorio && Cena3D.eventoVisual) Cena3D.eventoVisual(E.eventoAleatorio.tipo, true);
   aplicarMovimento();
@@ -2899,5 +2902,11 @@ atualizarHUD();
 mostrarProximaRecompensa();
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js').catch(() => { /* offline opcional */ });
+  navigator.serviceWorker.register('sw.js').then(reg => { reg.update(); }).catch(() => {});
+  let recarregouSW = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (recarregouSW || sessionStorage.getItem('usina-sw-reload') === '7') return;
+    recarregouSW = true; sessionStorage.setItem('usina-sw-reload', '7');
+    location.reload();
+  });
 }

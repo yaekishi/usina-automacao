@@ -4354,6 +4354,7 @@
       alvosFadeParedes: alvosFadeParedes
     },
     iniciar: function (container, hooksApp) {
+     try {
       hooks = hooksApp || {};
       if (typeof window === 'undefined' || !window.THREE || !container) return false;
       try {
@@ -4567,6 +4568,8 @@
       }, { passive: false });
 
       clock = new THREE.Clock();
+      try { atualizar(0.016); renderer.render(scene, camera); } catch (e) {}
+      agendarRedimensionar();
       renderer.setAnimationLoop(function () {
         var dt = Math.min(clock.getDelta(), 0.05);
         if (typeof document !== 'undefined' && document.hidden) return; /* pausa aba oculta */
@@ -4576,6 +4579,9 @@
         }
       });
       return true;
+     } catch (e) {
+      return false; /* app mostra fallback em vez de tela preta */
+     }
     },
     definirMovimento: function (x, z) {
       movimento.x = x || 0;

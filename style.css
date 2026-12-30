@@ -368,3 +368,10 @@ body{font-family:-apple-system,system-ui,sans-serif;background:#1b0b24;color:#fd
 .stat .ic{color:#f9a8d4}
 .ic.estrela-vazia{opacity:.25}
 .stat .ic.estrela-vazia{color:#f9a8d4}
+
+/* v7: tamanho explicito em px (nunca depender so de em/classe) */
+.ic{width:18px;height:18px}
+svg.ic{max-width:64px;max-height:64px}
+.hud-item{display:flex;align-items:center;gap:5px}
+#hud .ic{width:18px;height:18px}
+.menu-btn .ic{width:23px;height:23px}
