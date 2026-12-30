@@ -98,3 +98,69 @@
 - Fase 2: IMPLEMENTED/TESTED (parcial de um rebuild contínuo) — camada de detalhe industrial densa, identidade por máquina, saturação sem ACES validada por screenshot. Falta validação no iPhone (FPS real, saturação, densidade de placas).
 - Nenhuma fase VERIFIED ainda: verificação final é no aparelho do Sidney.
 - Próxima: publicar v12, validar no iPhone, depois Fase 3 (personagens/animação) aprofundando.
+
+## Fase A — Render/cor (revisão ChatGPT) — v13 (2026-12-30)
+
+Status: IMPLEMENTED/TESTED. **Não VERIFIED** — aguarda validação visual
+do Sidney no iPhone (print retrato/paisagem, mesmo ângulo/horário se
+possível). Gameplay, câmera, geometria, HUD e save intocados (save
+continua na chave `usina-automacao-v12`, migração preservada).
+
+### Valores ANTES (v12, registrados antes de editar)
+- Three.js 0.149.0 (CDN unpkg, global). Nesse pin **não existe**
+  `outputColorSpace`/`SRGBColorSpace` (r152+): o branch que tentava
+  setar sRGB era no-op silencioso; saída era linear **por default**,
+  sem declaração. Cabeçalho do `cena3d.js` e ART_DIRECTION diziam
+  "ACES exposição ≈1,24 + sRGB" — inconsistência documental real.
+- `toneMapping = NoToneMapping` (decisão v12: ACES pastelava),
+  `toneMappingExposure` nunca setada (default 1), `useLegacyLights`
+  default do r149 (true) sem declaração.
+- Luzes: sol direcional `#FFD9A0→#FFE0B2` pico ≈2,7 (0,3 + dia×(1,95
+  + estação×0,45)); ambiente `#9FD4FF` até 0,32; hemisphere céu/grama
+  0,5; ponto rosa 0,3; pontos locais galpão/escritório/lanterna.
+- Emissivos dinâmicos com picos altos: lente da lanterna até 3,45,
+  faróis até ~3,6, postes 2,35, janelas 1,9, tablet 2,66, LED andon
+  1,9 (×0,85 do helper). 36 usos de `MeshBasicMaterial` (display/VFX)
+  e 27 de `MeshStandardMaterial` diretos + helpers com cache.
+
+### O que mudou (v13)
+- Pipeline explícito e consistente com o pin: `NoToneMapping`,
+  exposição 1,0 declarada, `outputEncoding = LinearEncoding`
+  declarado, `useLegacyLights = true` declarado. **Discordância
+  fundamentada do "ligar sRGB/ACES"**: sem converter todas as cores
+  autorais (display-referred, validadas em screenshot), sRGB lavaria
+  (gamma duplo) e ACES já foi rejeitado por pastelar. A alternativa
+  correta é migração de pipeline como trabalho próprio com A/B.
+- Luz contida p/ branco reter detalhe: pico do sol ≈2,7→≈2,25,
+  ambiente 0,32→0,28, hemisphere 0,5→0,42, ponto rosa 0,3→0,22.
+  Sem filtro escuro global; saturação autoral preservada.
+- Tetos de emissivo dinâmico: lanterna 3,45→2,15, faróis ~3,6→~2,4,
+  postes 2,35→1,7, janelas 1,9→1,35, faixas 1,55→1,25, tablet
+  2,66→1,79, LED andon 1,9→1,4, cúpula escritório 1,55→1,25.
+- Convenção de famílias de material documentada no código
+  (`cena3d.js`, seção de materiais) e em ART_DIRECTION §6:
+  lit / display-emissivo / VFX-transparente.
+- Diagnóstico de render (adianta Fase B): `Cena3D.diagnosticoRender()`
+  (FPS, DPR, draw calls, triângulos, geometrias, texturas, qualidade
+  via `renderer.info`) + botão na Config, desligado por padrão,
+  estado só em memória (não entra no save), atualização 1×/s.
+- Versão/cache/assets `v13`; save intocado na chave v12.
+
+### Testes
+- `node --check` OK: cena3d/app/core/sw.
+- Harness jsdom (save v12 semeado com grana 12.345): carimbo v13,
+  debug desligado por padrão, liga/desliga, 7 botões de menu clicam,
+  save continua na chave v12 com grana preservada, API de diagnóstico
+  presente, zero erros de página.
+- Limitação: sem render GPU neste ambiente — draw calls/triângulos
+  reais e o efeito visual do rebalanceamento só medem no iPhone
+  (diagnóstico na Config) e no print do Sidney.
+
+### Validação pedida ao Sidney
+1. Fechar/abrir o jogo, conferir carimbo **Versão v13** na Config.
+2. Print de dia (retrato e paisagem): branco da fachada/letreiro com
+   detalhe, cores saturadas sem lavar, personagens legíveis.
+3. Config → Diagnóstico de render ligado: anotar FPS/draw calls/
+   triângulos na fábrica atual.
+4. Se algo ficar escuro/lavado, rollback é voltar luzes/emissivos
+   aos valores da tabela "antes" (mudança isolada em cena3d.js).

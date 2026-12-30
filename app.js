@@ -3406,6 +3406,38 @@ if ($('btn-qualidade')) $('btn-qualidade').addEventListener('click', () => {
   salvar();
   toast('Qualidade gráfica: ' + ROTULOS_QUALIDADE[E.qualidadeGrafica]);
 });
+/* v13 Fase A/B: diagnóstico de render na Config (desligado por padrão,
+   estado só em memória — não entra no save). Lê Cena3D.diagnosticoRender
+   1x/s enquanto ligado. */
+let debugRenderTimer = null;
+function atualizarDebugRender() {
+  const el = $('debug-render');
+  if (!el) return;
+  const d = (window.Cena3D && Cena3D.diagnosticoRender)
+    ? Cena3D.diagnosticoRender() : null;
+  el.textContent = d
+    ? 'Render: ' + (d.fps == null ? '—' : d.fps) + ' FPS · DPR ' +
+      (d.dpr == null ? '—' : d.dpr) + ' · ' +
+      (d.drawCalls == null ? '—' : d.drawCalls) + ' draw calls · ' +
+      (d.triangulos == null ? '—' : d.triangulos.toLocaleString('pt-BR')) +
+      ' triângulos · ' + (d.geometrias == null ? '—' : d.geometrias) +
+      ' geometrias · ' + (d.texturas == null ? '—' : d.texturas) +
+      ' texturas · qualidade ' + d.qualidade
+    : 'Render: cena 3D indisponível';
+}
+if ($('btn-debug-render')) $('btn-debug-render').addEventListener('click', () => {
+  const btn = $('btn-debug-render'), el = $('debug-render');
+  if (debugRenderTimer) {
+    clearInterval(debugRenderTimer); debugRenderTimer = null;
+    if (el) el.hidden = true;
+    btn.textContent = 'Diagnóstico de render: desligado';
+  } else {
+    if (el) el.hidden = false;
+    btn.textContent = 'Diagnóstico de render: ligado';
+    atualizarDebugRender();
+    debugRenderTimer = setInterval(atualizarDebugRender, 1000);
+  }
+});
 /* v12: restaurar o backup rotativo do save (o atual vira o novo backup,
    então restaurar de novo desfaz). Confirmação em dois toques. */
 let backupArmado = false;

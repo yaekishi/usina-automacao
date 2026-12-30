@@ -137,8 +137,15 @@ pontual e asfalto, nunca como cor dominante de tela.
   futuro pedir e a performance (Fase 14) permitir.
 - **Luz cartoon quente**: sol direcional quente forte (`#FFE0B2`), hemisphere
   céu azul/grama verde, ambiente azul claro contido, pontos de luz locais
-  quentes (escritório, lanterna do capacete). ACES com exposição viva
-  (≈1,24) + sRGB. Sombras nítidas e suaves (PCFSoft) acompanhando a área de
+  quentes (escritório, lanterna do capacete). **Pipeline de cor (Fase A
+  v13, decisão explícita)**: Three r149 pinado, `NoToneMapping`,
+  exposição 1,0 e saída linear explícita — as cores hex são autorais/
+  display-referred e foram validadas assim; ACES pastelava o cartoon
+  (v12) e ligar sRGB sem converter a cor autoral lavaria a cena.
+  Migração p/ sRGB+ACES exige conversão de cor + A/B no aparelho.
+  Famílias de material: lit (Standard, mundo), display/emissivo
+  (telas/LEDs/letreiros, legibilidade manda) e VFX transparente
+  (feixes/anéís/partículas/céu). Sombras nítidas e suaves (PCFSoft) acompanhando a área de
   ação; sombra é leitura de posição, não drama.
 - **Dia/noite e estações**: ciclo dia→tarde→noite muda luz e céu sem lavar a
   paleta; estações suecas tingem ambiente (inverno claro e azulado, verão

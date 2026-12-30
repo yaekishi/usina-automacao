@@ -10,8 +10,10 @@
      sombra em azul-marinho #123a4a; creme quente #fff3d6 so como acento
      (kimono, paredes). Pele pessego saturada, loiro dourado, cargo bege.
    - Luz cartoon: sol quente forte + hemisphere ceu azul/grama verde,
-     sombras nitidas e suaves seguindo o jogador, ACES com exposicao
-     viva, fog azul claro distante. Noite vira azul-marinho rico.
+     sombras nitidas e suaves seguindo o jogador, SEM tone mapping
+     (NoToneMapping + saida linear explicita no Three r149: cor autoral
+     display-referred; ACES pastelava o cartoon — Fase A v13), fog azul
+     claro distante. Noite vira azul-marinho rico.
    - Materiais limpos e saturados com leve brilho (sem textura de ruido,
      roughness baixa, metal quase zero: metal escurece o cartoon).
    - Formas suaves, arredondadas e exageradas: personagens chibi (cabeca
@@ -667,7 +669,22 @@
     return undefined;
   }
 
-  /* ================= materiais / geometrias reusados ================= */
+  /* ================= materiais / geometrias reusados =================
+     CONVENCAO DE FAMILIAS (Fase A v13, revisao ChatGPT):
+     1) LIT (mundo): MeshStandardMaterial via mat()/matBrilho()/
+        materialFade() — responde a luz; emissivo so como acento
+        (teto ~0.85 no helper; dinamicos com teto proprio ~1.4-2.0).
+     2) DISPLAY/EMISSIVO (telas HMI, letreiros, LEDs, hologramas):
+        MeshBasicMaterial ou Standard emissivo — legibilidade manda,
+        nao converter p/ lit; manter cor abaixo do branco puro p/
+        nao estourar sob o sol.
+     3) VFX/TRANSPARENTE (feixes, aneis, cones de luz, particulas,
+        ceu/sol/lua/estrelas): MeshBasicMaterial transparente,
+        depthWrite false quando sobrepoe o mundo.
+     Pipeline de cor: Three r149, NoToneMapping, outputEncoding
+     Linear explicito — as cores hex sao autorais/display-referred
+     (validadas em screenshot). NAO ligar sRGB/ACES sem converter
+     todas as cores autorais, senao lava/estoura (ver Fase A). */
   var cacheMat = {}, cacheGeo = {};
   function mat(cor, emissivo, intensidade) {
     var chave = cor + '|' + (emissivo || 0) + '|' + (intensidade || 0);
@@ -1607,7 +1624,7 @@
     ent.tablet.visible = eq.tablet > 0 || ferramentaEsp === 'tablet';
     ent.tablet.scale.setScalar(1 + Math.min(eq.tablet, 8) * 0.06);
     if (ent.tabletTelaMat) {
-      ent.tabletTelaMat.emissiveIntensity = 0.9 + Math.min(eq.tablet, 8) * 0.22;
+      ent.tabletTelaMat.emissiveIntensity = 0.75 + Math.min(eq.tablet, 8) * 0.13; /* Fase A: teto ~1.8 */
     }
     if (u.chave) u.chave.visible = eq.ferramentas > 0 || ferramentaEsp === 'chave';
     if (eq.ferramentas > 0 && u.chave) {
@@ -1768,7 +1785,7 @@
       }
       /* lanterninha do EPI acende à noite (a do jogador é no ambiente) */
       if (u.equip.lanterna.visible && !u.equip.luzLanterna) {
-        u.equip.lenteMat.emissiveIntensity = 0.2 + noiteAtual * 2.4;
+        u.equip.lenteMat.emissiveIntensity = 0.2 + noiteAtual * 1.6; /* Fase A: teto ~1.8 */
         u.equip.feixeMat.opacity = noiteAtual * 0.1;
       }
     }
@@ -4320,7 +4337,7 @@
     var g = veiculo.grupo;
     veiculo.carga.visible = (carregandoVisual > 0 || chapasVisual > 0);
     veiculo.farois.forEach(function (farol) {
-      farol.mat.emissiveIntensity = 0.4 + noiteAtual * 2.4;
+      farol.mat.emissiveIntensity = 0.4 + noiteAtual * 1.5; /* Fase A */
       farol.feixe.material.opacity = noiteAtual * (veiculo.dirigindo ? 0.2 : 0.07);
     });
     if (!veiculo.dirigindo) {
@@ -6125,8 +6142,10 @@
     var focoX = jogador ? jogador.position.x : 0;
     var focoZ = jogador ? jogador.position.z : 0;
     if (alturaSol > -0.05) {
-      luzSol.intensity = 0.3 + luzDia * (1.95 + fatorEstacao.sol * 0.45) +
-        flashRelampago * 1.6;
+      /* Fase A: pico do sol contido (era ~2.7 c/ base) p/ branco
+         reter detalhe sem lavar a saturacao cartoon */
+      luzSol.intensity = 0.28 + luzDia * (1.62 + fatorEstacao.sol * 0.35) +
+        flashRelampago * 1.4;
       luzSol.position.set(focoX + Math.cos(angulo) * 32, 27 + alturaSol * 15, focoZ + 14);
       luzSol.color.setHex(alturaSol < 0.25 ? 0xff9e57 : 0xffe0b2);
     } else {
@@ -6138,12 +6157,12 @@
       luzSol.target.position.set(focoX, 0, focoZ);
       luzSol.target.updateMatrixWorld();
     }
-    luzAmbiente.intensity = 0.18 + luzDia * 0.14 + flashRelampago * 0.9;
+    luzAmbiente.intensity = 0.16 + luzDia * 0.12 + flashRelampago * 0.8; /* Fase A */
     /* lanterna do capacete do jogador acende no escuro */
     if (jogador && jogador.userData.equip && jogador.userData.equip.lanterna.visible) {
       var equipLuz = jogador.userData.equip;
       var forcaLanterna = Math.max(noite, intensidadeChuva * 0.6);
-      equipLuz.lenteMat.emissiveIntensity = 0.25 + forcaLanterna * 3.2;
+      equipLuz.lenteMat.emissiveIntensity = 0.25 + forcaLanterna * 1.9; /* Fase A: teto ~2.15 (era 3.45) */
       equipLuz.feixeMat.opacity = forcaLanterna * 0.16;
       if (equipLuz.luzLanterna) {
         equipLuz.luzLanterna.intensity =
@@ -6159,12 +6178,12 @@
     });
     var emergencia = semEnergia() && (nivel('gerador') > 0 || nivel('nobreak') > 0);
     postes.forEach(function (poste) {
-      var aceso = semEnergia() ? (emergencia ? 1.6 : 0.04) : 0.25 + noite * 2.1;
+      var aceso = semEnergia() ? (emergencia ? 1.3 : 0.04) : 0.25 + noite * 1.45; /* Fase A: teto ~1.7 */
       poste.userData.lampadaMat.emissiveIntensity = aceso + Math.sin(tempo * 3 + poste.userData.fase) * 0.14 * noite;
       poste.userData.cone.material.opacity = semEnergia()
         ? (emergencia ? 0.13 : 0) : noite * 0.15;
     });
-    var brilhoJanelas = semEnergia() ? (emergencia ? 0.8 : 0.05) : 0.3 + noite * 1.6;
+    var brilhoJanelas = semEnergia() ? (emergencia ? 0.7 : 0.05) : 0.3 + noite * 1.05; /* Fase A: teto ~1.35 */
     if (janelasMatsGalpao.length) {
       janelasMatsGalpao.forEach(function (m) { m.emissiveIntensity = brilhoJanelas; });
     } else if (janelasMat) janelasMat.emissiveIntensity = brilhoJanelas;
@@ -6173,7 +6192,7 @@
       luz.color.setHex(emergencia ? 0xf9d372 : 0xefdbc8);
     });
     faixasLuzGalpao.forEach(function (faixaMat) {
-      faixaMat.emissiveIntensity = semEnergia() ? (emergencia ? 0.9 : 0.05) : 0.65 + noite * 0.9;
+      faixaMat.emissiveIntensity = semEnergia() ? (emergencia ? 0.8 : 0.05) : 0.55 + noite * 0.7; /* Fase A: teto ~1.25 */
     });
     if (solarMat) solarMat.emissiveIntensity = 0.18 + luzDia * (1 - intensidadeChuva) * 0.95;
     nuvens.forEach(function (nuvem) {
@@ -6730,7 +6749,7 @@
       carroRua.grupo.rotation.z = Math.sin(tempo * 9 + carroRua.faixa) * 0.008;
       carroRua.grupo.userData.rodas.forEach(function (roda) { roda.rotation.x += dt * 9 * carroRua.dir; });
       carroRua.grupo.userData.farois.forEach(function (farol) {
-        farol.mat.emissiveIntensity = 0.4 + noite * 2.2 + intensidadeChuva;
+        farol.mat.emissiveIntensity = 0.4 + noite * 1.4 + intensidadeChuva * 0.6; /* Fase A */
         farol.feixe.material.opacity = noite * 0.16 + intensidadeChuva * 0.07;
       });
     });
@@ -6759,7 +6778,7 @@
     if (carroCliente.ativo) {
       var g = carroCliente.grupo;
       g.userData.farois.forEach(function (farol) {
-        farol.mat.emissiveIntensity = 0.4 + noite * 2.2;
+        farol.mat.emissiveIntensity = 0.4 + noite * 1.4; /* Fase A */
         farol.feixe.material.opacity = noite * 0.16;
       });
       if (carroCliente.espera > 0) {
@@ -7308,7 +7327,7 @@
       var escalaAnelPorta = 1 + Math.sin(tempo * 5) * 0.08;
       escritorio.anelPorta.scale.set(escalaAnelPorta, escalaAnelPorta, 1);
       escritorio.luz.intensity = 0.25 + ambiente.noite * 0.85;
-      escritorio.cupulaMat.emissiveIntensity = 0.45 + ambiente.noite * 1.1;
+      escritorio.cupulaMat.emissiveIntensity = 0.4 + ambiente.noite * 0.85; /* Fase A */
     }
     trofeusMeshes.forEach(function (trofeu) {
       if (!trofeu.visible) return;
@@ -8368,7 +8387,7 @@
       if (item.aceso === aceso) return;
       item.aceso = aceso;
       var corLed = item.led.material.color.getHex();
-      item.led.material = mat(corLed, corLed, aceso ? 1.9 : 0.35);
+      item.led.material = mat(corLed, corLed, aceso ? 1.4 : 0.35); /* Fase A */
     });
   }
 
@@ -8535,15 +8554,32 @@
       /* beleza barata: tone mapping cinematográfico + sombras suaves
          num mapa só (1024) cobrindo a área jogável ao redor do jogador */
       try {
-        /* v12: sem tone mapping cinematográfico — o ACES lavava o
-           cartoon (pastel). Cor autoral saturada direto, luz contida
-           pra não estourar o branco. */
+        /* FASE A (v13, revisao ChatGPT) — pipeline de cor EXPLICITO e
+           consistente com o Three pinado (0.149.0 via CDN):
+           - toneMapping: NoToneMapping (ACES pastelava o cartoon;
+             decisao v12 mantida e agora documentada, nao implicita).
+           - toneMappingExposure: 1.0 (sem efeito sob NoToneMapping;
+             explicito p/ nao herdar default se o tone mapping mudar).
+           - saida: LinearEncoding EXPLICITO. No r149 nao existe
+             outputColorSpace/SRGBColorSpace (chegaram no r152), entao
+             o branch antigo era no-op e a saida era linear por default
+             sem ninguem declarar. As cores hex do jogo sao autorais/
+             display-referred e foram validadas assim em screenshot;
+             ligar sRGBEncoding sem converter todas as cores lavaria
+             a cena (gamma duplo). Migracao p/ pipeline sRGB+ACES e
+             trabalho proprio, com conversao de cor autoral e A/B no
+             aparelho — nao um flag solto.
+           - luzes legadas explicitas (default do r149), p/ upgrade
+             futuro do Three nao mudar a intensidade percebida em
+             silencio. */
         if (THREE.NoToneMapping !== undefined) {
           renderer.toneMapping = THREE.NoToneMapping;
         }
-        if (THREE.SRGBColorSpace !== undefined && 'outputColorSpace' in renderer) {
-          renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.toneMappingExposure = 1.0;
+        if ('outputEncoding' in renderer && THREE.LinearEncoding !== undefined) {
+          renderer.outputEncoding = THREE.LinearEncoding;
         }
+        if ('useLegacyLights' in renderer) renderer.useLegacyLights = true;
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       } catch (e) {}
@@ -8584,9 +8620,9 @@
       }
       scene.add(luzSol);
       scene.add(luzSol.target);
-      var luzPreenchimento = new THREE.HemisphereLight(0x4fc3ff, 0x3fae1f, 0.5); /* ceu azul / grama verde */
+      var luzPreenchimento = new THREE.HemisphereLight(0x4fc3ff, 0x3fae1f, 0.42); /* Fase A: era 0.5 */ /* ceu azul / grama verde */
       scene.add(luzPreenchimento);
-      var luzRosa = new THREE.PointLight(0xff8fa3, 0.3, 46);
+      var luzRosa = new THREE.PointLight(0xff8fa3, 0.22, 46); /* Fase A: era 0.3 */
       luzRosa.position.set(-12, 9, 6);
       scene.add(luzRosa);
 
@@ -8896,6 +8932,25 @@
       return { modo: qualidadeModo, nivel: nivelQualidade,
         rotulo: definicoesQualidade()[nivelQualidade].rotulo,
         fps: monitorPerf ? Math.round(monitorPerf.fps) : null };
+    },
+    /* Fase A/B (v13): diagnostico de render p/ painel debug da
+       Config (desligado por padrao). renderer.info reflete o ultimo
+       frame renderizado. */
+    diagnosticoRender: function () {
+      var info = (renderer && renderer.info) || null;
+      return {
+        fps: monitorPerf ? Math.round(monitorPerf.fps) : null,
+        dpr: renderer && renderer.getPixelRatio ? renderer.getPixelRatio() : null,
+        drawCalls: info && info.render ? info.render.calls : null,
+        triangulos: info && info.render ? info.render.triangles : null,
+        geometrias: info && info.memory ? info.memory.geometries : null,
+        texturas: info && info.memory ? info.memory.textures : null,
+        qualidade: definicoesQualidade()[nivelQualidade].rotulo,
+        toneMapping: renderer ? renderer.toneMapping : null,
+        exposicao: renderer ? renderer.toneMappingExposure : null,
+        outputEncoding: renderer && 'outputEncoding' in renderer
+          ? renderer.outputEncoding : null
+      };
     },
     alternarVeiculo: function () {
       if (!veiculo || veiculo.tipo === 0) return false;
