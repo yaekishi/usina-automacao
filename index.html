@@ -4,44 +4,52 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Fernanda Care — Usina de Automação</title>
-<meta name="theme-color" content="#FAF7F0">
+<meta name="theme-color" content="#0E7FD6">
 <meta name="color-scheme" content="light">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="image.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<style>/* CSS critico inline v10: identidade medical tech premium; mesmo se style.css vier velho do cache, nada fica gigante nem roxo */
+<style>/* CSS critico inline: identidade cartoon vibrante; mesmo se style.css vier velho do cache, nada fica gigante nem lavado */
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden;background:#FAF7F0;color:#213B38;
-font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,Roboto,sans-serif;
+html,body{margin:0;height:100%;overflow:hidden;background:#0E7FD6;color:#15264D;
+font-family:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,Roboto,sans-serif;
 -webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
 .ic{width:18px;height:18px;flex:none;display:inline-block;vertical-align:-.22em}
 svg{max-width:64px;max-height:64px}
 #jogo{position:fixed;inset:0;height:100dvh}
 #cena3d{position:absolute;inset:0}
 #cena3d canvas{display:block}
-#topo{position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);left:10px;right:10px;z-index:5;display:flex;flex-direction:column;align-items:center;gap:7px;pointer-events:none}
-#hud{display:flex;gap:7px;justify-content:center;flex-wrap:wrap;max-width:100%}
-.hud-item{display:flex;align-items:center;gap:6px;background:rgba(255,253,248,.88);border:1px solid rgba(23,58,58,.1);border-radius:999px;padding:8px 14px;font-weight:700;font-size:14px;color:#173A3A;white-space:nowrap;box-shadow:0 6px 20px rgba(23,58,58,.1),inset 0 1px 0 rgba(255,255,255,.85)}
-.hud-item .ic{color:#14665F}
-#hud-grana .ic{color:#C9A45C}
-#hud-alertas{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;max-width:100%}
-.hud-chip{display:flex;align-items:center;gap:5px;background:rgba(255,253,248,.88);border:1px solid rgba(23,58,58,.1);border-radius:999px;padding:6px 12px;font-size:12px;font-weight:650;color:#213B38;white-space:nowrap;box-shadow:0 6px 20px rgba(23,58,58,.08)}
+#topo{position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);left:10px;right:10px;z-index:5;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
+#hud{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;max-width:100%}
+.hud-item{display:flex;align-items:center;gap:7px;border:3px solid #15264D;border-radius:999px;padding:8px 16px;font-weight:900;font-size:16px;color:#fff;text-shadow:0 2px 0 rgba(21,38,77,.35);white-space:nowrap;box-shadow:0 4px 0 #15264D,inset 0 2px 0 rgba(255,255,255,.45)}
+#hud-grana{background:linear-gradient(180deg,#FFD23F,#FFC21C 55%,#F59E0B);color:#15264D;text-shadow:0 1px 0 rgba(255,255,255,.55);font-size:18px}
+#hud-carregando{background:linear-gradient(180deg,#4FC3FF,#22A8F2 55%,#0E7FD6)}
+#hud-producao{background:linear-gradient(180deg,#4ADE80,#22C55E 55%,#12A150);font-size:15px}
+#hud-alertas{display:flex;gap:7px;justify-content:center;flex-wrap:wrap;max-width:100%}
+.hud-chip{display:flex;align-items:center;gap:5px;background:linear-gradient(180deg,#22386B,#15264D);border:3px solid #15264D;border-radius:999px;padding:5px 13px;font-size:12.5px;font-weight:800;color:#fff;text-shadow:0 2px 0 rgba(21,38,77,.35);white-space:nowrap;box-shadow:0 3px 0 #15264D,inset 0 2px 0 rgba(255,255,255,.45)}
 .hud-chip[hidden],#boss-bar[hidden],#alerta-quebra[hidden],#tutorial[hidden],#loja[hidden],#modal[hidden],#toast[hidden],#recompensa[hidden],#puzzle[hidden],#dialogo[hidden],#foto-bar[hidden],#fallback[hidden],.painel-secao[hidden],.menu-badge[hidden]{display:none}
-#boss-bar{width:min(94vw,520px);background:rgba(255,253,248,.94);border:1px solid rgba(200,90,68,.4);border-left:4px solid #C85A44;border-radius:18px;padding:10px 14px;font-weight:700;font-size:13px;color:#173A3A;box-shadow:0 12px 32px rgba(23,58,58,.13)}
-#boss-trilho{height:8px;border-radius:999px;background:#DDEAE3;overflow:hidden;margin-top:7px}
-#boss-preenchimento{height:100%;width:100%;border-radius:999px;background:linear-gradient(90deg,#E8836B,#C85A44);transition:width .5s ease}
-#alerta-quebra{background:#C85A44;border-radius:16px;padding:9px 16px;font-weight:750;font-size:13.5px;color:#FFF7F2;text-align:center}
-#tutorial{display:flex;align-items:center;gap:10px;background:rgba(255,253,248,.94);border:1px solid rgba(23,58,58,.1);border-radius:18px;padding:10px 14px;font-size:13.5px;font-weight:600;max-width:min(94vw,520px);text-align:center;pointer-events:auto;box-shadow:0 12px 32px rgba(23,58,58,.13)}
-#menu{position:absolute;z-index:40;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 10px);width:min(94vw,600px);height:66px;display:flex;gap:2px;padding:6px;border-radius:24px;background:rgba(255,253,248,.88);border:1px solid rgba(23,58,58,.1);box-shadow:0 12px 32px rgba(23,58,58,.14),inset 0 1px 0 rgba(255,255,255,.85)}
-.menu-btn{position:relative;flex:1;min-width:0;border:1px solid transparent;border-radius:18px;background:transparent;color:#687C76;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:4px 1px;font-size:10px;font-weight:650;white-space:nowrap;overflow:hidden;cursor:pointer}
-.menu-btn .ic{width:23px;height:23px}
-.menu-btn.ativo{background:#14665F;color:#FFFDF8}
-.menu-badge{position:absolute;top:3px;right:5px;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:#C85A44;color:#FFF7F2;border:2px solid #FFFDF8;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center}
+#boss-bar{width:min(94vw,520px);background:#FFF7E6;border:3px solid #15264D;border-radius:20px;padding:11px 15px;font-weight:900;font-size:14px;color:#15264D;box-shadow:0 4px 0 #15264D}
+#boss-trilho{height:16px;border-radius:999px;background:#fff;border:3px solid #15264D;overflow:hidden;margin-top:8px}
+#boss-preenchimento{height:100%;width:100%;border-radius:999px;background:linear-gradient(90deg,#FF8A1E,#E83A46);transition:width .5s ease}
+#alerta-quebra{background:linear-gradient(180deg,#FF7A7E,#FF5A5F 55%,#E83A46);border:3px solid #15264D;border-radius:18px;padding:10px 18px;font-weight:900;font-size:15px;color:#fff;text-shadow:0 2px 0 rgba(21,38,77,.35);text-align:center;box-shadow:0 4px 0 #15264D}
+#tutorial{display:flex;align-items:center;gap:11px;background:linear-gradient(180deg,#FFE066,#FFD23F);border:3px solid #15264D;border-radius:20px;padding:11px 15px;font-size:14px;font-weight:800;max-width:min(94vw,520px);text-align:center;pointer-events:auto;box-shadow:0 4px 0 #15264D}
+#menu{position:absolute;z-index:40;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 10px);width:min(96vw,620px);height:76px;display:flex;gap:6px;padding:8px;border-radius:26px;background:linear-gradient(180deg,#22386B,#15264D);border:3px solid #15264D;box-shadow:0 6px 0 rgba(10,20,48,.65),inset 0 2px 0 rgba(255,255,255,.22)}
+.menu-btn{position:relative;flex:1;min-width:0;border:3px solid rgba(21,38,77,.9);border-radius:19px;color:#fff;text-shadow:0 2px 0 rgba(21,38,77,.35);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:4px 1px;font-size:10.5px;font-weight:900;white-space:nowrap;overflow:hidden;cursor:pointer;box-shadow:0 4px 0 rgba(10,20,48,.75),inset 0 2px 0 rgba(255,255,255,.45)}
+.menu-btn[data-secao="construir"]{background:linear-gradient(180deg,#FFB03A,#FF8A1E 55%,#F26B0A)}
+.menu-btn[data-secao="equipe"]{background:linear-gradient(180deg,#4FC3FF,#22A8F2 55%,#0E7FD6)}
+.menu-btn[data-secao="voce"]{background:linear-gradient(180deg,#FF7AC0,#FF4FA3 55%,#E02E86)}
+.menu-btn[data-secao="contratos"]{background:linear-gradient(180deg,#2DD4BF,#00BFA6 55%,#00957F)}
+.menu-btn[data-secao="upgrades"]{background:linear-gradient(180deg,#FFD23F,#FFC21C 55%,#F59E0B);color:#15264D;text-shadow:0 1px 0 rgba(255,255,255,.55)}
+.menu-btn[data-secao="missoes"]{background:linear-gradient(180deg,#4ADE80,#22C55E 55%,#12A150)}
+.menu-btn[data-secao="config"]{background:linear-gradient(180deg,#9D6BFF,#7C4DFF 55%,#5E35D6)}
+.menu-btn .ic{width:25px;height:25px}
+.menu-btn.ativo{transform:translateY(-7px) scale(1.1);border-color:#fff;filter:brightness(1.14);box-shadow:0 8px 0 rgba(10,20,48,.75),0 0 0 3px #15264D,0 0 22px rgba(255,210,63,.85)}
+.menu-badge{position:absolute;top:-7px;right:-4px;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:linear-gradient(180deg,#FF7A7E,#E83A46);color:#fff;border:3px solid #fff;font-size:11.5px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 0 #15264D}
 .avatar-fernanda{width:72px;height:72px;flex:none;border-radius:50%}
-@media (orientation:landscape){#menu{left:auto;transform:none;right:10px;top:50%;bottom:auto;translate:0 -50%;width:64px;height:auto;max-height:96dvh;flex-direction:column;overflow-y:auto}.menu-btn{height:49px;flex:none}#topo{right:96px;align-items:flex-start}}
+@media (orientation:landscape){#menu{left:auto;transform:none;right:10px;top:50%;bottom:auto;translate:0 -50%;width:68px;height:auto;max-height:96dvh;flex-direction:column;overflow-y:auto}.menu-btn{height:52px;flex:none}.menu-btn.ativo{transform:translateX(-6px) scale(1.1)}#topo{right:96px;align-items:flex-start}}
 </style>
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 <div id="jogo">
@@ -51,10 +59,10 @@ svg{max-width:64px;max-height:64px}
        Nada com top fixo por elemento, pra retrato/paisagem não sobrepor. -->
   <div id="topo">
     <header id="hud">
-      <div class="hud-item" id="hud-grana"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v10M15 9.3c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4 0 1.3-1.3 2.3-3 2.3-1.4 0-2.6-.6-3.2-1.7"/></svg> R$ 0</div>
-      <div class="hud-item" id="hud-carregando"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg> 0/3 · <svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg> 0/3</div>
-      <div class="hud-item" id="hud-producao"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 21V10l6 4v-4l6 4V6h6v15z"/><path d="M7 17.2h.01M12 17.2h.01M17 17.2h.01"/></svg> R$ 0/min</div>
-      <div class="hud-chip" id="hud-os" hidden><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="6" y="4.5" width="12" height="16.5" rx="2"/><rect x="9.5" y="2.5" width="5" height="4" rx="1"/><path d="M9.5 13.5l2 2 3.5-4"/></svg> OS</div>
+      <div class="hud-item" id="hud-grana"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v10M15 9.3c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4 0 1.3-1.3 2.3-3 2.3-1.4 0-2.6-.6-3.2-1.7"/></svg> R$ 0</div>
+      <div class="hud-item" id="hud-carregando"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg> 0/3 · <svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg> 0/3</div>
+      <div class="hud-item" id="hud-producao"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 21V10l6 4v-4l6 4V6h6v15z"/><path d="M7 17.2h.01M12 17.2h.01M17 17.2h.01"/></svg> R$ 0/min</div>
+      <div class="hud-chip" id="hud-os" hidden><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="6" y="4.5" width="12" height="16.5" rx="2"/><rect x="9.5" y="2.5" width="5" height="4" rx="1"/><path d="M9.5 13.5l2 2 3.5-4"/></svg> OS</div>
     </header>
     <div id="hud-alertas">
       <div class="hud-chip" id="hud-evento" hidden>—</div>
@@ -88,13 +96,13 @@ svg{max-width:64px;max-height:64px}
   <!-- barra de menus discreta: rodapé no retrato, lateral direita na paisagem.
        Fica acima do painel aberto pra trocar de seção sem fechar. -->
   <nav id="menu" aria-label="Menus do jogo">
-    <button class="menu-btn" data-secao="construir" aria-label="Construir"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 16a8 8 0 0 1 6-7.7V6h4v2.3A8 8 0 0 1 20 16z"/><path d="M2.5 19.5h19M10 16v-4.5M14 16v-4.5"/></svg><span>Construir</span></button>
-    <button class="menu-btn" data-secao="equipe" aria-label="Equipe e ordens de serviço"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="6" y="4.5" width="12" height="16.5" rx="2"/><rect x="9.5" y="2.5" width="5" height="4" rx="1"/><path d="M9.5 13.5l2 2 3.5-4"/></svg><span>Equipe/OS</span><span class="menu-badge" id="badge-os" hidden>0</span></button>
-    <button class="menu-btn" data-secao="voce" aria-label="Você, equipamentos e talentos do Sidney"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="7.5" r="3.6"/><path d="M5.5 20.5c.7-3.6 3.3-5.3 6.5-5.3s5.8 1.7 6.5 5.3"/><path fill="currentColor" stroke="none" d="M18.6 3.2l.8 1.7 1.9.3-1.4 1.3.4 1.9-1.7-.9-1.7.9.4-1.9-1.4-1.3 1.9-.3z"/></svg><span>Você</span></button>
-    <button class="menu-btn" data-secao="contratos" aria-label="Contratos"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M9 8h6M9 12h4"/><circle cx="16" cy="16.5" r="3"/></svg><span>Contratos</span></button>
-    <button class="menu-btn" data-secao="upgrades" aria-label="Upgrades e loja"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h8M18 7h2M4 12h2M12 12h8M4 17h11M21 17h-1"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="12" r="2.2"/><circle cx="18" cy="17" r="2.2"/></svg><span>Upgrades</span></button>
-    <button class="menu-btn" data-secao="missoes" aria-label="Missões"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/></svg><span>Missões</span></button>
-    <button class="menu-btn" data-secao="config" aria-label="Configurações e estatísticas"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg><span>Config</span></button>
+    <button class="menu-btn" data-secao="construir" aria-label="Construir"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 16a8 8 0 0 1 6-7.7V6h4v2.3A8 8 0 0 1 20 16z"/><path d="M2.5 19.5h19M10 16v-4.5M14 16v-4.5"/></svg><span>Construir</span></button>
+    <button class="menu-btn" data-secao="equipe" aria-label="Equipe e ordens de serviço"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="6" y="4.5" width="12" height="16.5" rx="2"/><rect x="9.5" y="2.5" width="5" height="4" rx="1"/><path d="M9.5 13.5l2 2 3.5-4"/></svg><span>Equipe/OS</span><span class="menu-badge" id="badge-os" hidden>0</span></button>
+    <button class="menu-btn" data-secao="voce" aria-label="Você, equipamentos e talentos do Sidney"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="7.5" r="3.6"/><path d="M5.5 20.5c.7-3.6 3.3-5.3 6.5-5.3s5.8 1.7 6.5 5.3"/><path fill="currentColor" stroke="none" d="M18.6 3.2l.8 1.7 1.9.3-1.4 1.3.4 1.9-1.7-.9-1.7.9.4-1.9-1.4-1.3 1.9-.3z"/></svg><span>Você</span></button>
+    <button class="menu-btn" data-secao="contratos" aria-label="Contratos"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M9 8h6M9 12h4"/><circle cx="16" cy="16.5" r="3"/></svg><span>Contratos</span></button>
+    <button class="menu-btn" data-secao="upgrades" aria-label="Upgrades e loja"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h8M18 7h2M4 12h2M12 12h8M4 17h11M21 17h-1"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="12" r="2.2"/><circle cx="18" cy="17" r="2.2"/></svg><span>Upgrades</span></button>
+    <button class="menu-btn" data-secao="missoes" aria-label="Missões"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/></svg><span>Missões</span></button>
+    <button class="menu-btn" data-secao="config" aria-label="Configurações e estatísticas"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg><span>Config</span></button>
   </nav>
 
   <div id="fallback" hidden>
@@ -110,8 +118,8 @@ svg{max-width:64px;max-height:64px}
 <div id="loja" hidden>
   <div id="loja-caixa">
     <div id="loja-topo">
-      <h2 id="loja-titulo"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="5.8" r="2.7"/><circle cx="18" cy="10" r="2.7"/><circle cx="15.7" cy="17.3" r="2.7"/><circle cx="8.3" cy="17.3" r="2.7"/><circle cx="6" cy="10" r="2.7"/></svg> Fernanda Care</h2>
-      <div id="loja-grana"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v10M15 9.3c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4 0 1.3-1.3 2.3-3 2.3-1.4 0-2.6-.6-3.2-1.7"/></svg> R$ 0</div>
+      <h2 id="loja-titulo"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="5.8" r="2.7"/><circle cx="18" cy="10" r="2.7"/><circle cx="15.7" cy="17.3" r="2.7"/><circle cx="8.3" cy="17.3" r="2.7"/><circle cx="6" cy="10" r="2.7"/></svg> Fernanda Care</h2>
+      <div id="loja-grana"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v10M15 9.3c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4 0 1.3-1.3 2.3-3 2.3-1.4 0-2.6-.6-3.2-1.7"/></svg> R$ 0</div>
       <button id="loja-fechar" aria-label="Fechar painel">×</button>
     </div>
 
@@ -120,14 +128,14 @@ svg{max-width:64px;max-height:64px}
       <div class="info-linha" id="hud-fase">Terreno vazio</div>
       <div id="fluxo" aria-label="Fluxo de produção"></div>
       <div id="evento-box"></div>
-      <div class="categoria"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 16a8 8 0 0 1 6-7.7V6h4v2.3A8 8 0 0 1 20 16z"/><path d="M2.5 19.5h19M10 16v-4.5M14 16v-4.5"/></svg> Construção</div>
+      <div class="categoria"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 16a8 8 0 0 1 6-7.7V6h4v2.3A8 8 0 0 1 20 16z"/><path d="M2.5 19.5h19M10 16v-4.5M14 16v-4.5"/></svg> Construção</div>
       <div id="secao-construcao"></div>
     </section>
 
     <section class="painel-secao" data-secao="equipe" hidden>
-      <div class="categoria"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="6" y="4.5" width="12" height="16.5" rx="2"/><rect x="9.5" y="2.5" width="5" height="4" rx="1"/><path d="M9.5 13.5l2 2 3.5-4"/></svg> Ordens de serviço</div>
+      <div class="categoria"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="6" y="4.5" width="12" height="16.5" rx="2"/><rect x="9.5" y="2.5" width="5" height="4" rx="1"/><path d="M9.5 13.5l2 2 3.5-4"/></svg> Ordens de serviço</div>
       <div id="lista-os"></div>
-      <div class="categoria"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-5 6-5s6 1.7 6 5"/><circle cx="17.5" cy="9" r="2.8"/><path d="M16 15.2c2.9.2 5 1.9 5 4.8"/></svg> Equipe de manutenção por especialidade</div>
+      <div class="categoria"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-5 6-5s6 1.7 6 5"/><circle cx="17.5" cy="9" r="2.8"/><path d="M16 15.2c2.9.2 5 1.9 5 4.8"/></svg> Equipe de manutenção por especialidade</div>
       <div id="lista-equipe"></div>
     </section>
 
@@ -144,32 +152,32 @@ svg{max-width:64px;max-height:64px}
 
     <section class="painel-secao" data-secao="contratos" hidden>
       <button id="btn-abrir-mapa" class="btn grande">Abrir mapa da cidade (clínica, fornecedor e banco)</button>
-      <div class="categoria"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M9 8h6M9 12h4"/><circle cx="16" cy="16.5" r="3"/></svg> Contratos</div>
+      <div class="categoria"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M9 8h6M9 12h4"/><circle cx="16" cy="16.5" r="3"/></svg> Contratos</div>
       <div id="lista-contratos"></div>
     </section>
 
     <section class="painel-secao" data-secao="mapa" hidden>
       <div id="mapa-visual" aria-label="Mapa da cidade">
         <svg class="mapa-ruas" viewBox="0 0 400 210" preserveAspectRatio="none" aria-hidden="true">
-          <rect width="400" height="210" fill="#E3EEE7"/>
-          <path d="M0 150 C90 130 160 165 240 140 S370 105 400 115" stroke="#FFFDF8" stroke-width="20" fill="none"/>
-          <path d="M70 0 C85 70 60 140 95 210" stroke="#FFFDF8" stroke-width="16" fill="none"/>
-          <path d="M300 0 C285 60 320 130 300 210" stroke="#FFFDF8" stroke-width="16" fill="none"/>
-          <path d="M0 60 C120 45 260 75 400 50" stroke="#F4ECDA" stroke-width="12" fill="none"/>
-          <circle cx="200" cy="105" r="34" fill="rgba(143,184,168,.35)"/>
-          <circle cx="330" cy="160" r="26" fill="rgba(143,184,168,.28)"/>
-          <circle cx="60" cy="180" r="20" fill="rgba(231,216,190,.55)"/>
+          <rect width="400" height="210" fill="#8FE388"/>
+          <path d="M0 150 C90 130 160 165 240 140 S370 105 400 115" stroke="#FFF3D6" stroke-width="22" fill="none"/>
+          <path d="M70 0 C85 70 60 140 95 210" stroke="#FFF3D6" stroke-width="17" fill="none"/>
+          <path d="M300 0 C285 60 320 130 300 210" stroke="#FFF3D6" stroke-width="17" fill="none"/>
+          <path d="M0 60 C120 45 260 75 400 50" stroke="#FFE3A3" stroke-width="13" fill="none"/>
+          <circle cx="200" cy="105" r="34" fill="rgba(34,197,94,.55)"/>
+          <circle cx="330" cy="160" r="26" fill="rgba(34,168,242,.65)"/>
+          <circle cx="60" cy="180" r="20" fill="rgba(255,194,28,.6)"/>
         </svg>
         <button class="mapa-pino" data-local="clinica" style="left:18%;top:24%" aria-label="Clínica parceira">
-          <span class="pino-icone"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/></svg></span>
+          <span class="pino-icone"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/></svg></span>
           <span>Clínica</span>
         </button>
         <button class="mapa-pino" data-local="fornecedor" style="left:72%;top:20%" aria-label="Fornecedor de componentes">
-          <span class="pino-icone"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8L12 4l8.5 4v8L12 20l-8.5-4z"/><path d="M3.5 8L12 12l8.5-4M12 12v8"/></svg></span>
+          <span class="pino-icone"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8L12 4l8.5 4v8L12 20l-8.5-4z"/><path d="M3.5 8L12 12l8.5-4M12 12v8"/></svg></span>
           <span>Fornecedor</span>
         </button>
         <button class="mapa-pino" data-local="banco" style="left:46%;top:66%" aria-label="Banco">
-          <span class="pino-icone"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5L12 4l8.5 5.5M5 10.5v7M9.7 10.5v7M14.3 10.5v7M19 10.5v7M3 20.5h18"/></svg></span>
+          <span class="pino-icone"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5L12 4l8.5 5.5M5 10.5v7M9.7 10.5v7M14.3 10.5v7M19 10.5v7M3 20.5h18"/></svg></span>
           <span>Banco</span>
         </button>
         <div class="mapa-fabrica" style="left:46%;top:38%">Fernanda Care</div>
@@ -178,13 +186,13 @@ svg{max-width:64px;max-height:64px}
     </section>
 
     <section class="painel-secao" data-secao="upgrades" hidden>
-      <div class="categoria"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h8M18 7h2M4 12h2M12 12h8M4 17h11M21 17h-1"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="12" r="2.2"/><circle cx="18" cy="17" r="2.2"/></svg> Melhorias</div>
+      <div class="categoria"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h8M18 7h2M4 12h2M12 12h8M4 17h11M21 17h-1"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="12" r="2.2"/><circle cx="18" cy="17" r="2.2"/></svg> Melhorias</div>
       <div id="lista-melhorias"></div>
-      <div class="categoria"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10.5 3h3M12 3v6.5M12 9.5L7.5 16.5M5 20.5h14M8.5 16.5h6l1 4"/></svg> P&amp;D — produtos</div>
+      <div class="categoria"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10.5 3h3M12 3v6.5M12 9.5L7.5 16.5M5 20.5h14M8.5 16.5h6l1 4"/></svg> P&amp;D — produtos</div>
       <div id="lista-pd"></div>
-      <div class="categoria"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 10.5L18 5.5v13L7 15M7 10.5H4v4.5h3M7 15v4a2 2 0 0 0 4 0v-3"/></svg> Marketing</div>
+      <div class="categoria"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 10.5L18 5.5v13L7 15M7 10.5H4v4.5h3M7 15v4a2 2 0 0 0 4 0v-3"/></svg> Marketing</div>
       <div id="lista-marketing"></div>
-      <div class="categoria"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3.5 9.5L12 4l8.5 5.5M5 10.5v7M9.7 10.5v7M14.3 10.5v7M19 10.5v7M3 20.5h18"/></svg> Banco</div>
+      <div class="categoria"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3.5 9.5L12 4l8.5 5.5M5 10.5v7M9.7 10.5v7M14.3 10.5v7M19 10.5v7M3 20.5h18"/></svg> Banco</div>
       <div id="lista-banco"></div>
     </section>
 
@@ -193,14 +201,14 @@ svg{max-width:64px;max-height:64px}
       <div id="historia-box"></div>
       <div class="info-linha" id="hud-missao">—</div>
       <div id="xp-barra" aria-label="Nível da empresa">
-        <span id="xp-texto"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path fill="currentColor" stroke="none" d="M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.9 6.4 20l1.3-6.2L3 9.5l6.3-.7z"/></svg> Nv 1</span>
+        <span id="xp-texto"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path fill="currentColor" stroke="none" d="M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.9 6.4 20l1.3-6.2L3 9.5l6.3-.7z"/></svg> Nv 1</span>
         <div id="xp-trilho"><div id="xp-preenchimento"></div></div>
       </div>
-      <div class="categoria"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/></svg> Missão atual</div>
+      <div class="categoria"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/></svg> Missão atual</div>
       <div id="lista-missoes"></div>
-      <div class="categoria"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="16" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M7.5 14.5h.01M12 14.5h.01M16.5 14.5h.01"/></svg> Missões diárias</div>
+      <div class="categoria"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="16" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M7.5 14.5h.01M12 14.5h.01M16.5 14.5h.01"/></svg> Missões diárias</div>
       <div id="lista-diarias"></div>
-      <div class="categoria"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 5.5H4a3 3 0 0 0 3.2 5M17 5.5h3a3 3 0 0 1-3.2 5M12 14v3M8.5 20.5h7M10 17h4l.7 3.5H9.3z"/></svg> Conquistas</div>
+      <div class="categoria"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 5.5H4a3 3 0 0 0 3.2 5M17 5.5h3a3 3 0 0 1-3.2 5M12 14v3M8.5 20.5h7M10 17h4l.7 3.5H9.3z"/></svg> Conquistas</div>
       <div id="lista-conquistas"></div>
       <div class="categoria">Escritório da Fernanda — troféus e colecionáveis</div>
       <div id="lista-colecionaveis"></div>
@@ -209,28 +217,28 @@ svg{max-width:64px;max-height:64px}
     <section class="painel-secao" data-secao="config" hidden>
       <div class="info-linha" id="hud-oee">OEE —</div>
       <div class="info-linha" id="hud-energia">R$ 0/min</div>
-      <div class="categoria"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 4v16h16"/><path d="M8.5 16v-5M12.5 16V8M16.5 16v-8"/></svg> Estatísticas</div>
+      <div class="categoria"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 4v16h16"/><path d="M8.5 16v-5M12.5 16V8M16.5 16v-8"/></svg> Estatísticas</div>
       <div id="estatisticas"></div>
-      <div class="categoria"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4h10l3.5 5L12 20.5 3.5 9z"/><path d="M3.5 9h17M12 20.5L8.5 9 12 4l3.5 5-3.5 11.5z"/></svg> Prestígio — Nova planta</div>
+      <div class="categoria"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4h10l3.5 5L12 20.5 3.5 9z"/><path d="M3.5 9h17M12 20.5L8.5 9 12 4l3.5 5-3.5 11.5z"/></svg> Prestígio — Nova planta</div>
       <div id="prestigio-box"></div>
       <div id="loja-rodape">
-        <button id="btn-som" class="btn"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 10v4h3.5L12 18.5v-13L7.5 10z"/><path d="M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/></svg> Som: ligado</button>
+        <button id="btn-som" class="btn"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 10v4h3.5L12 18.5v-13L7.5 10z"/><path d="M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/></svg> Som: ligado</button>
         <button id="btn-ambiente" class="btn">Ambiente da fábrica: desligado</button>
         <button id="btn-foto" class="btn">Modo foto (esconder HUD)</button>
         <div class="categoria">Acessibilidade</div>
         <button id="btn-fonte" class="btn">Tamanho da fonte: normal</button>
         <button id="btn-animacoes" class="btn">Reduzir animações: desligado</button>
         <button id="btn-daltonismo" class="btn">Modo daltonismo: desligado</button>
-        <button id="btn-reset" class="btn perigo"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M9.5 7V4h5v3M6.5 7l1 13.5h9l1-13.5M10 11v6M14 11v6"/></svg> Recomeçar do zero</button>
+        <button id="btn-reset" class="btn perigo"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M9.5 7V4h5v3M6.5 7l1 13.5h9l1-13.5M10 11v6M14 11v6"/></svg> Recomeçar do zero</button>
         <p class="mini">Progresso salvo automaticamente neste aparelho (save v10; saves da v9, da v8, da v6/v7 e da v5 migram sozinhos sem perder nada). Automações produzem mesmo com o jogo fechado (até 8h, ou 12h com prestígio, já descontando energia e salários).</p>
-        <p class="mini" id="versao">Versão v10</p>
+        <p class="mini" id="versao">Versão v11</p>
       </div>
     </section>
   </div>
 </div>
 
 <div id="recompensa" hidden><div id="recompensa-caixa">
-  <div id="recompensa-icone"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4.5" y="10.5" width="15" height="10"/><path d="M12 10.5v10M3.5 6.5h17v4h-17z"/><path d="M12 6.5a3 3 0 1 1 3-3c0 2-3 3-3 3zM12 6.5a3 3 0 1 0-3-3c0 2 3 3 3 3z"/></svg></div>
+  <div id="recompensa-icone"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4.5" y="10.5" width="15" height="10"/><path d="M12 10.5v10M3.5 6.5h17v4h-17z"/><path d="M12 6.5a3 3 0 1 1 3-3c0 2-3 3-3 3zM12 6.5a3 3 0 1 0-3-3c0 2 3 3 3 3z"/></svg></div>
   <h2 id="recompensa-titulo">Recompensa!</h2>
   <p id="recompensa-texto"></p>
   <div id="recompensa-valor"></div>
@@ -278,7 +286,7 @@ svg{max-width:64px;max-height:64px}
 <div id="toast" hidden></div>
 
 <script src="https://unpkg.com/three@0.149.0/build/three.min.js"></script>
-<script src="cena3d.js?v=10"></script>
-<script src="app.js?v=10"></script>
+<script src="cena3d.js?v=11"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

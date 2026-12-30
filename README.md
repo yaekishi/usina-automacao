@@ -1,4 +1,7 @@
-# Fernanda Care — Usina de Automação 3D (v10)
+# Fernanda Care — Usina de Automação 3D (v11)
+
+**v11: ART OVERHAUL cartoon 3D vibrante** (inspiração de qualidade: Brawl Stars, sem cópia) — cores fortes harmoniosas, personagens chibi expressivos, fábrica-miniatura, robôs-personagem com olhos que piscam, pisos coloridos por zona, luz cartoon quente, UI chunky com borda tinta azul-marinho e sombra dura, botões coloridos por seção. Saiu o visual pálido/lavado/bege da v10. Gameplay/economia/save intactos; save `usina-automacao-v11` migra v10/v9/v8/v6/v5.
+
 
 Jogo idle 3D do Sidney, homenagem à Fernanda: você começa num **terreno
 vazio** com uma bancada manual e constrói, obra por obra, a **Fernanda Care**
@@ -13,7 +16,7 @@ neon). Jogabilidade e sistemas intactos.
 decisões e missões de história vêm dela); o **Sidney é o personagem
 controlável, gerente de manutenção e operações** administrando a fábrica.
 
-**Save v10** (`localStorage`, chave `usina-automacao-v10`). Migra
+**Save v11** (`localStorage`, chave `usina-automacao-v11`). Migra da v10,
 automaticamente da chave v9 (`usina-automacao-v9`), da v8
 (`usina-automacao-v8`), da v6
 (`usina-automacao-v6`, usada pela v6 e pela v7) e da v5
