@@ -1077,3 +1077,54 @@ body.reduzir-animacoes #loading-flor,body.reduzir-animacoes #interacao-icone{ani
   #loading-flor,#interacao-icone{animation:none}
   #loading{transition:none}
 }
+
+/* v14 direction ChatGPT: layout landscape robusto e isolado (override final) */
+@media screen and (orientation:landscape) and (min-width:600px){
+  :root{--menu-w:64px;--joy:88px;--menu-h:0px}
+  #menu{position:fixed!important;left:auto!important;right:calc(var(--sar) + 8px)!important;
+    top:50%!important;bottom:auto!important;translate:0 -50%!important;
+    transform:none!important;width:64px!important;height:auto!important;
+    max-height:calc(100dvh - var(--sat) - var(--sab) - 16px)!important;
+    flex-direction:column!important;overflow-y:auto!important;overflow-x:hidden!important;
+    gap:5px!important;padding:6px!important;border-radius:22px!important;
+    z-index:60!important}
+  #menu .menu-btn{width:100%!important;height:48px!important;min-height:48px!important;
+    flex:0 0 48px!important;display:flex!important;flex-direction:column!important;
+    gap:1px!important;padding:3px 0!important;border-radius:14px!important;
+    transform:none!important}
+  #menu .menu-btn .ic{width:21px!important;height:21px!important}
+  #menu .menu-btn span{display:none!important}
+  #menu .menu-btn.ativo{transform:translateX(-2px) scale(1.04)!important}
+  #topo{left:calc(var(--sal) + 8px)!important;right:calc(var(--sar) + 82px)!important;
+    top:calc(var(--sat) + 7px)!important;align-items:flex-start!important;gap:5px!important}
+  #hud{justify-content:flex-start!important;flex-wrap:nowrap!important;gap:5px!important;
+    overflow-x:auto!important;max-width:100%!important}
+  #hud-alertas{justify-content:flex-start!important;flex-wrap:nowrap!important;
+    overflow-x:auto!important;max-width:100%!important}
+  .hud-item{font-size:12px!important;padding:5px 9px!important;border-width:2px!important}
+  #hud-grana{font-size:13px!important}
+  #hud-producao{font-size:11px!important}
+  .hud-chip{font-size:10px!important;padding:3px 7px!important;border-width:2px!important}
+  #joystick{width:var(--joy)!important;height:var(--joy)!important;
+    left:calc(var(--sal) + 12px)!important;bottom:calc(var(--sab) + 10px)!important}
+  #zoom{right:calc(var(--sar) + 82px)!important;bottom:calc(var(--sab) + 12px)!important;
+    flex-direction:row!important;gap:7px!important}
+  #zoom button{width:42px!important;height:42px!important}
+  #toast{left:50%!important;transform:translateX(-50%)!important;
+    bottom:calc(var(--sab) + 12px)!important;max-width:60vw!important}
+  #tutorial,#alerta-quebra{max-width:60vw!important;font-size:12px!important;padding:7px 10px!important}
+}
+@media screen and (orientation:landscape) and (max-width:599px){
+  :root{--menu-w:54px;--joy:76px;--menu-h:0px}
+  #menu{right:calc(var(--sar) + 5px)!important;width:54px!important;padding:4px!important;
+    max-height:calc(100dvh - var(--sat) - var(--sab) - 10px)!important}
+  #menu .menu-btn{height:40px!important;min-height:40px!important;flex-basis:40px!important}
+  #menu .menu-btn .ic{width:19px!important;height:19px!important}
+  #topo{right:calc(var(--sar) + 64px)!important;top:calc(var(--sat) + 5px)!important}
+  .hud-item{font-size:10px!important;padding:4px 7px!important}
+  #hud-grana{font-size:11px!important}
+  .hud-chip{font-size:9px!important;padding:3px 5px!important}
+  #joystick{width:var(--joy)!important;height:var(--joy)!important;left:8px!important;bottom:8px!important}
+  #zoom{right:calc(var(--sar) + 64px)!important;bottom:8px!important}
+  #zoom button{width:36px!important;height:36px!important}
+}
