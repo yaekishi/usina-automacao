@@ -1,31 +1,50 @@
-/* Usina de Automação 3D — economia, loja, controles e save.
-   Gameplay: andar pela fábrica, pegar peças, vender no balcão,
-   comprar evoluções que automatizam tudo (esteira, robôs, caminhão…). */
+/* Usina de Automação 3D v4 — economia, loja, controles e save.
+   Cadeia produtiva: chapa de aço (doca) → prensa → robô de solda →
+   robô de pintura → montagem + scanner → peça pronta → venda.
+   Você começa alimentando a prensa na mão e automatiza etapa por etapa. */
 'use strict';
 
 const $ = id => document.getElementById(id);
-const SAVE_KEY = 'usina-automacao-v3';
+const SAVE_KEY = 'usina-automacao-v4';
+const SAVE_KEY_V3 = 'usina-automacao-v3';
 
 const EVOLUCOES = [
-  { id: 'mochila', nome: 'Mochila maior', icone: '🎒', custo: 40, crescimento: 2.1, max: 10,
-    desc: n => `Carrega ${capacidade(n)} peças de uma vez (agora ${capacidade(n - 1 < 0 ? 0 : n - 1)}).` },
-  { id: 'botas', nome: 'Botas rápidas', icone: '🥾', custo: 35, crescimento: 2.0, max: 8,
+  { id: 'mochila', categoria: '🚶 Você', nome: 'Mochila maior', icone: '🎒', custo: 40, crescimento: 2.1, max: 10,
+    desc: n => `Carrega ${capacidade(n)} chapas e ${capacidade(n)} peças (agora ${capacidade(Math.max(0, n - 1))}).` },
+  { id: 'botas', categoria: '🚶 Você', nome: 'Botas rápidas', icone: '🥾', custo: 35, crescimento: 2.0, max: 8,
     desc: () => 'Anda 18% mais rápido pela fábrica.' },
-  { id: 'ferramentas', nome: 'Ferramentas boas', icone: '🔧', custo: 60, crescimento: 2.3, max: 12,
+  { id: 'ferramentas', categoria: '🚶 Você', nome: 'Ferramentas boas', icone: '🔧', custo: 60, crescimento: 2.3, max: 12,
     desc: () => 'Cada peça vale 60% mais na venda.' },
-  { id: 'esteira', nome: 'Esteira transportadora', icone: '🎢', custo: 150, crescimento: 2.4, max: 10,
-    desc: () => 'Liga a esteira: caixas andam sozinhas da Estação 1 até a venda.' },
-  { id: 'roboColetor', nome: 'Robô coletor', icone: '🤖', custo: 400, crescimento: 2.6, max: 10,
-    desc: n => n <= 3 ? 'Um robô pega peças e vende sozinho, sem parar.' : 'Robôs coletores 13% mais rápidos.' },
-  { id: 'soldador', nome: 'Robô soldador', icone: '🦾', custo: 900, crescimento: 2.6, max: 10,
-    desc: () => 'Soldando sem parar: renda automática e peças nascem mais rápido.' },
-  { id: 'estacao2', nome: 'Segunda estação', icone: '🏭', custo: 1500, crescimento: 3.0, max: 1,
-    desc: () => 'Abre a Estação 2 do outro lado da fábrica: o dobro de peças no chão.' },
-  { id: 'caminhao', nome: 'Caminhão de entregas', icone: '🚚', custo: 4000, crescimento: 2.7, max: 8,
+
+  { id: 'alimentador', categoria: '🏭 Cadeia produtiva', nome: 'Alimentador de chapas', icone: '📥', custo: 120, crescimento: 2.3, max: 10,
+    desc: () => 'Alimenta a prensa sozinho: você não precisa mais carregar chapa.' },
+  { id: 'prensaMaior', categoria: '🏭 Cadeia produtiva', nome: 'Prensa maior', icone: '🏭', custo: 250, crescimento: 2.4, max: 10,
+    desc: () => 'Prensa estampa a carroceria bem mais rápido.' },
+  { id: 'roboSolda', categoria: '🏭 Cadeia produtiva', nome: 'Robô de solda', icone: '🦾', custo: 700, crescimento: 2.6, max: 10,
+    desc: () => 'Braço industrial soldando a carroceria: mais rápido e peça vale +35%.' },
+  { id: 'roboPintura', categoria: '🏭 Cadeia produtiva', nome: 'Robô de pintura', icone: '🎨', custo: 1200, crescimento: 2.6, max: 10,
+    desc: () => 'Cabine de pintura automática: peça vale +45% e sai colorida.' },
+  { id: 'roboMontagem', categoria: '🏭 Cadeia produtiva', nome: 'Robô de montagem', icone: '🤖', custo: 1800, crescimento: 2.6, max: 10,
+    desc: () => 'Monta rodas e acabamento: mais rápido e peça vale +35%.' },
+  { id: 'scanner', categoria: '🏭 Cadeia produtiva', nome: 'Scanner de qualidade', icone: '🔍', custo: 900, crescimento: 2.5, max: 10,
+    desc: () => 'Inspeção a laser: só sai peça perfeita, vale +25%.' },
+
+  { id: 'esteira', categoria: '📦 Logística', nome: 'Esteira transportadora', icone: '🎢', custo: 150, crescimento: 2.4, max: 10,
+    desc: () => 'Liga a esteira: peças prontas andam sozinhas até a venda.' },
+  { id: 'paletizador', categoria: '📦 Logística', nome: 'Robô paletizador', icone: '🧱', custo: 600, crescimento: 2.6, max: 10,
+    desc: () => 'Braço com garra empilha as peças no palete e despacha.' },
+  { id: 'agv', categoria: '📦 Logística', nome: 'AGV autônomo', icone: '🛒', custo: 2500, crescimento: 2.7, max: 8,
+    desc: () => 'Veículo guiado leva paletes de até 5 peças pra venda sozinho.' },
+  { id: 'caminhao', categoria: '📦 Logística', nome: 'Caminhão de entregas', icone: '🚚', custo: 4000, crescimento: 2.7, max: 8,
     desc: () => 'Entrega um lote de 10 peças a cada viagem pela estrada.' },
-  { id: 'plc', nome: 'PLC coordenando tudo', icone: '🧠', custo: 10000, crescimento: 2.8, max: 8,
+
+  { id: 'estacao2', categoria: '🏢 Planta inteira', nome: 'Segunda linha', icone: '🏭', custo: 1500, crescimento: 3.0, max: 1,
+    desc: () => 'Segunda linha de produção: a cadeia inteira anda bem mais rápido.' },
+  { id: 'plc', categoria: '🏢 Planta inteira', nome: 'PLC coordenando tudo', icone: '🧠', custo: 10000, crescimento: 2.8, max: 8,
     desc: () => 'O cérebro da fábrica: toda automação rende 50% mais.' },
-  { id: 'scania', nome: 'Fábrica Scania', icone: '🏢', custo: 30000, crescimento: 3.0, max: 6,
+  { id: 'linhaCompleta', categoria: '🏢 Planta inteira', nome: 'Linha completa', icone: '✨', custo: 20000, crescimento: 2.9, max: 6,
+    desc: () => 'Linha sincronizada de ponta a ponta: cadeia 30% mais rápida e peça vale o dobro.' },
+  { id: 'scania', categoria: '🏢 Planta inteira', nome: 'Fábrica Scania', icone: '🏢', custo: 30000, crescimento: 3.0, max: 6,
     desc: () => 'A planta inteira trabalhando: renda automática pesada.' }
 ];
 
@@ -36,33 +55,52 @@ function capacidade(nivelMochila) {
 let E = estadoNovo();
 function estadoNovo() {
   return {
-    grana: 0, carregando: 0,
+    grana: 0, carregando: 0, chapas: 0,
     niveis: {}, totalGanho: 0, totalPecas: 0, totalCompras: 0,
     som: true, tutorial: 0, ultimo: Date.now()
   };
 }
 function nivel(id) { return E.niveis[id] || 0; }
-function valorPeca() { return 5 * Math.pow(1.6, nivel('ferramentas')); }
+function qualidade() {
+  return 1 + 0.35 * nivel('roboSolda') + 0.45 * nivel('roboPintura') +
+    0.35 * nivel('roboMontagem') + 0.25 * nivel('scanner');
+}
+function valorPeca() {
+  return 5 * Math.pow(1.6, nivel('ferramentas')) * qualidade() *
+    (nivel('linhaCompleta') > 0 ? 2 : 1);
+}
 function multAutomacao() { return 1 + 0.5 * nivel('plc'); }
 
 /* Renda automática teórica por segundo (pra HUD e offline).
-   No jogo aberto, esteira/robô/caminhão pagam na entrega visual;
-   soldador e Scania pagam no tick passivo. */
+   A cadeia só produz sozinha com alimentador; esteira/paletizador/AGV/
+   caminhão capturam parte das peças prontas. Scania paga no tick passivo. */
+function pecasPorSegundo() {
+  const etapas = [
+    2.4 / (1 + 0.38 * nivel('prensaMaior')),
+    (nivel('roboSolda') > 0 ? 2.6 : 4.2) / (1 + 0.45 * nivel('roboSolda')),
+    (nivel('roboPintura') > 0 ? 2.6 : 4.2) / (1 + 0.45 * nivel('roboPintura')),
+    (nivel('roboMontagem') > 0 ? 2.3 : 3.8) / (1 + 0.42 * nivel('roboMontagem')),
+    (nivel('scanner') > 0 ? 1.1 : 2.0) / (1 + 0.5 * nivel('scanner'))
+  ];
+  const gargalo = Math.max.apply(null, etapas);
+  return (1 / gargalo) * (1 + 0.3 * nivel('linhaCompleta') +
+    0.55 * nivel('estacao2') + 0.12 * nivel('plc'));
+}
 function producaoPorSegundo() {
   const v = valorPeca() * multAutomacao();
+  let captura = 0;
+  if (nivel('esteira') > 0) captura += 0.4;
+  if (nivel('paletizador') > 0) captura += 0.35;
+  if (nivel('agv') > 0) captura += 0.55;
+  captura = Math.min(1, captura);
   let total = 0;
-  if (nivel('esteira') > 0) total += v / Math.max(0.8, 4.2 - 0.38 * nivel('esteira'));
-  if (nivel('roboColetor') > 0) {
-    const robosVisiveis = Math.min(nivel('roboColetor'), 3);
-    const velocidade = 1 + 0.13 * Math.max(0, nivel('roboColetor') - 3);
-    total += robosVisiveis * v * velocidade / 7.5; // ciclo médio pegar→vender
-  }
+  if (nivel('alimentador') > 0) total += pecasPorSegundo() * v * captura;
   if (nivel('caminhao') > 0) total += 10 * v / Math.max(7, 21 / (1 + 0.08 * nivel('caminhao')));
   total += rendaPassivaPorSegundo();
   return total;
 }
 function rendaPassivaPorSegundo() {
-  return (nivel('soldador') * 2.2 + nivel('scania') * 28) * multAutomacao();
+  return nivel('scania') * 28 * multAutomacao();
 }
 
 function formatar(n) {
@@ -82,12 +120,32 @@ function salvar() {
 }
 function carregar() {
   try {
-    const cru = localStorage.getItem(SAVE_KEY);
+    let cru = localStorage.getItem(SAVE_KEY);
+    let migrando = false;
+    if (!cru) { cru = localStorage.getItem(SAVE_KEY_V3); migrando = !!cru; }
     if (!cru) return;
     const salvo = JSON.parse(cru);
     if (salvo && typeof salvo === 'object') E = Object.assign(estadoNovo(), salvo);
     if (!E.niveis || typeof E.niveis !== 'object') E.niveis = {};
+    if (migrando) {
+      /* v3 → v4: robô coletor vira paletizador, soldador vira robô de solda */
+      if (E.niveis.roboColetor) {
+        E.niveis.paletizador = Math.max(E.niveis.paletizador || 0, E.niveis.roboColetor);
+        delete E.niveis.roboColetor;
+      }
+      if (E.niveis.soldador) {
+        E.niveis.roboSolda = Math.max(E.niveis.roboSolda || 0, E.niveis.soldador);
+        delete E.niveis.soldador;
+      }
+      /* quem já tinha automação ganha o alimentador pra linha não parar */
+      const tinhaAutomacao = ['esteira', 'paletizador', 'caminhao', 'plc', 'scania']
+        .some(id => (E.niveis[id] || 0) > 0);
+      if (tinhaAutomacao && !E.niveis.alimentador) E.niveis.alimentador = 1;
+      E.chapas = 0;
+      E.tutorial = 0; /* aprende o fluxo novo: chapa → prensa → peça → venda */
+    }
     E.carregando = Math.min(E.carregando || 0, capacidade(nivel('mochila')));
+    E.chapas = Math.min(E.chapas || 0, capacidade(nivel('mochila')));
   } catch (e) { E = estadoNovo(); }
 }
 
@@ -118,13 +176,28 @@ function atualizarHUD() {
   $('hud-grana').textContent = '💰 ' + granaTxt(E.grana);
   const cap = capacidade(nivel('mochila'));
   const hudCarregando = $('hud-carregando');
-  hudCarregando.textContent = '🎒 ' + E.carregando + '/' + cap;
+  hudCarregando.textContent = '▭ ' + E.chapas + '/' + cap + ' · ⚙️ ' + E.carregando + '/' + cap;
   hudCarregando.classList.toggle('cheio', E.carregando >= cap);
   $('hud-producao').textContent = '🏭 ' + granaTxt(producaoPorSegundo() * 60) + '/min';
   $('loja-grana').textContent = '💰 ' + granaTxt(E.grana);
+  atualizarFluxo();
   const podeComprarAlgo = EVOLUCOES.some(ev => nivel(ev.id) < ev.max && E.grana >= custoDe(ev));
   $('btn-loja').classList.toggle('tem-compra', podeComprarAlgo);
   if (!$('loja').hidden) atualizarBotoesLoja();
+}
+function atualizarFluxo() {
+  const el = $('fluxo');
+  if (!el) return;
+  const etapa = (icone, nome, ok) =>
+    '<span class="etapa' + (ok ? ' ok' : '') + '">' + icone + ' ' + nome + '</span>';
+  el.innerHTML =
+    etapa('▭', 'Chapa', true) + '→' +
+    etapa('🏭', 'Prensa', true) + '→' +
+    etapa('🦾', 'Solda', nivel('roboSolda') > 0) + '→' +
+    etapa('🎨', 'Pintura', nivel('roboPintura') > 0) + '→' +
+    etapa('🔍', 'Qualidade', nivel('scanner') > 0) + '→' +
+    etapa('⚙️', 'Peça ' + granaTxt(valorPeca()), true) + '→' +
+    etapa('💰', 'Venda', true);
 }
 function flutuante(texto, pequeno) {
   const el = document.createElement('div');
@@ -152,9 +225,10 @@ $('modal-ok').addEventListener('click', () => { $('modal').hidden = true; });
 
 /* ---------- tutorial ---------- */
 const TUTORIAL = [
-  '🚶 Ande até uma peça dourada → pegue → venda no balcão verde',
-  '🎒 Pegou! Agora leve até o balcão verde de VENDA',
-  '💰 Vendeu! Junte grana e abra 🛠️ Evoluções pra automatizar a fábrica',
+  '📦 Pegue chapas de aço na DOCA (esquerda) — é a matéria-prima da fábrica',
+  '🏭 Leve as chapas até o anel laranja da PRENSA pra alimentar a linha',
+  '⚙️ A linha produz: prensa → solda → pintura → montagem. Pegue a PEÇA PRONTA na direita',
+  '💰 Vendeu! Abra 🛠️ Evoluções: alimentador e robôs industriais automatizam cada etapa',
   ''
 ];
 function avancarTutorial(etapa) {
@@ -173,12 +247,42 @@ $('tutorial-fechar').addEventListener('click', () => avancarTutorial(TUTORIAL.le
 /* ---------- hooks chamados pela cena 3D ---------- */
 let avisoMochilaCheia = 0;
 const hooks = {
+  tentarPegarChapa() {
+    if (E.chapas >= capacidade(nivel('mochila'))) {
+      const agora = Date.now();
+      if (agora - avisoMochilaCheia > 2500) {
+        avisoMochilaCheia = agora;
+        toast('🎒 Cheio de chapas! Leve pra PRENSA (anel laranja)');
+        som(220, 0.15, 'square');
+      }
+      return -1;
+    }
+    E.chapas++;
+    som(520 + E.chapas * 50, 0.09, 'triangle');
+    vibrar(14);
+    avancarTutorial(1);
+    atualizarHUD();
+    salvar();
+    return E.chapas;
+  },
+  entregarChapas(maximo) {
+    const qtd = Math.min(E.chapas, maximo);
+    if (qtd <= 0) return 0;
+    E.chapas -= qtd;
+    som(340, 0.16, 'square');
+    setTimeout(() => som(680, 0.14, 'triangle'), 110);
+    vibrar(35);
+    avancarTutorial(2);
+    atualizarHUD();
+    salvar();
+    return qtd;
+  },
   tentarPegar() {
     if (E.carregando >= capacidade(nivel('mochila'))) {
       const agora = Date.now();
       if (agora - avisoMochilaCheia > 2500) {
         avisoMochilaCheia = agora;
-        toast('🎒 Mochila cheia! Leve as peças pro balcão de VENDA');
+        toast('🎒 Cheio de peças prontas! Leve pro balcão de VENDA');
         som(220, 0.15, 'square');
       }
       return -1;
@@ -186,7 +290,7 @@ const hooks = {
     E.carregando++;
     som(660 + E.carregando * 60, 0.1);
     vibrar(18);
-    avancarTutorial(1);
+    avancarTutorial(3);
     atualizarHUD();
     salvar();
     return E.carregando;
@@ -202,18 +306,18 @@ const hooks = {
     flutuante('+' + granaTxt(total));
     som(880, 0.14); setTimeout(() => som(1320, 0.18), 90);
     vibrar(45);
-    avancarTutorial(2);
+    avancarTutorial(3);
     atualizarHUD();
     salvar();
     return { qtd, total };
   },
-  vendaAutomatica(origem) {
-    const pecas = origem === 'caminhao' ? 10 : 1;
+  vendaAutomatica(origem, qtd) {
+    const pecas = qtd || (origem === 'caminhao' ? 10 : 1);
     const total = pecas * valorPeca() * multAutomacao();
     E.grana += total;
     E.totalGanho += total;
     E.totalPecas += pecas;
-    if (origem === 'caminhao') flutuante('🚚 +' + granaTxt(total), true);
+    if (origem === 'caminhao' || origem === 'agv') flutuante((origem === 'agv' ? '🛒 +' : '🚚 +') + granaTxt(total), true);
     atualizarHUD();
     return total;
   }
@@ -227,7 +331,15 @@ const botoesLoja = {};
 function montarLoja() {
   const lista = $('lista-evolucoes');
   lista.innerHTML = '';
+  let categoriaAtual = '';
   EVOLUCOES.forEach(ev => {
+    if (ev.categoria && ev.categoria !== categoriaAtual) {
+      categoriaAtual = ev.categoria;
+      const titulo = document.createElement('div');
+      titulo.className = 'categoria';
+      titulo.textContent = categoriaAtual;
+      lista.appendChild(titulo);
+    }
     const item = document.createElement('div');
     item.className = 'item';
     item.innerHTML =
@@ -276,8 +388,8 @@ function comprar(ev) {
   som(523, 0.12); setTimeout(() => som(784, 0.12), 90); setTimeout(() => som(1046, 0.2), 180);
   vibrar(60);
   toast(ev.icone + ' ' + ev.nome + ' nível ' + E.niveis[ev.id] + '! Olha lá na fábrica 👀');
-  avancarTutorial(3);
-  if (window.Cena3D) Cena3D.sincronizar(E.niveis, E.carregando);
+  avancarTutorial(4);
+  if (window.Cena3D) Cena3D.sincronizar(E.niveis, E.carregando, E.chapas);
   atualizarHUD();
   atualizarBotoesLoja();
   salvar();
@@ -299,12 +411,12 @@ $('btn-reset').addEventListener('click', () => {
   const somLigado = E.som;
   E = estadoNovo();
   E.som = somLigado;
-  if (window.Cena3D) Cena3D.sincronizar(E.niveis, 0);
+  if (window.Cena3D) Cena3D.sincronizar(E.niveis, 0, 0);
   mostrarTutorial();
   atualizarHUD();
   atualizarBotoesLoja();
   salvar();
-  toast('🏭 Fábrica nova, do zero. Bora pegar peça!');
+  toast('🏭 Fábrica nova, do zero. Bora pegar chapa na doca!');
 });
 
 /* ---------- controles: joystick + teclado ---------- */
@@ -387,7 +499,7 @@ atualizarHUD();
 
 const ok3d = window.Cena3D && Cena3D.iniciar($('cena3d'), hooks);
 if (ok3d) {
-  Cena3D.sincronizar(E.niveis, E.carregando);
+  Cena3D.sincronizar(E.niveis, E.carregando, E.chapas);
   aplicarMovimento();
 } else {
   $('fallback').hidden = false;
@@ -407,7 +519,7 @@ if (ok3d) {
   const minutos = Math.floor((segundosFora % 3600) / 60);
   modal('🏭 A fábrica trabalhou sozinha!',
     'Enquanto você estava fora (' + (horas ? horas + 'h ' : '') + minutos + 'min), ' +
-    'suas automações venderam ' + granaTxt(ganho) + ' em peças.');
+    'a cadeia produtiva vendeu ' + granaTxt(ganho) + ' em peças.');
   atualizarHUD();
   salvar();
 })();
