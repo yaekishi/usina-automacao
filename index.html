@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Usina de Automação</title>
+<meta name="theme-color" content="#0b0714">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="image.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>🏭 Usina de <span>Automação</span></h1>
+  <div id="hud">
+    <div id="energia">⚡ 0</div>
+    <div id="taxa">0 /s · clique +1</div>
+    <div id="prestigio-info"></div>
+  </div>
+</header>
+
+<main>
+  <section id="painel">
+    <button id="rele" aria-label="Acionar relé">
+      <span id="rele-icone">🔌</span>
+      <span id="rele-texto">ACIONAR</span>
+    </button>
+    <div id="faixas"></div>
+    <p id="dica">Toque no relé pra produzir ⚡. Compre geradores e automatize tudo!</p>
+  </section>
+
+  <nav id="abas">
+    <button data-aba="geradores" class="ativa">⚙️ Geradores</button>
+    <button data-aba="upgrades">🚀 Upgrades</button>
+    <button data-aba="conquistas">🏆 Conquistas</button>
+    <button data-aba="stats">📊 Planta</button>
+  </nav>
+
+  <section id="aba-geradores" class="aba ativa"><div id="lista-geradores"></div></section>
+  <section id="aba-upgrades" class="aba"><div id="lista-upgrades"></div></section>
+  <section id="aba-conquistas" class="aba"><div id="lista-conquistas"></div></section>
+  <section id="aba-stats" class="aba">
+    <div id="stats"></div>
+    <div class="card">
+      <h3>🌱 Nova planta (prestígio)</h3>
+      <p id="prestigio-texto"></p>
+      <button id="btn-prestigio" class="btn">Inaugurar nova planta</button>
+    </div>
+    <div class="card">
+      <h3>⚙️ Ajustes</h3>
+      <button id="btn-som" class="btn">🔊 Som: ligado</button>
+      <button id="btn-reset" class="btn perigo">🗑️ Resetar tudo</button>
+      <p class="mini">Progresso salvo automaticamente neste aparelho. Versão v1</p>
+    </div>
+  </section>
+</main>
+
+<div id="modal" hidden><div id="modal-caixa">
+  <h2 id="modal-titulo"></h2><p id="modal-texto"></p>
+  <button id="modal-ok" class="btn">Beleza!</button>
+</div></div>
+<div id="toast" hidden></div>
+
+<script src="app.js"></script>
+</body>
+</html>
