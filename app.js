@@ -1,4 +1,4 @@
-/* Fernanda Care — Usina de Automação 3D v9: economia, loja, HUD e save.
+/* Fernanda Care — Usina de Automação 3D v10: economia, loja, HUD e save.
    Você começa num TERRENO VAZIO com uma bancada manual, montando acessórios
    de fisioterapia pélvica (biofeedback / eletroestimulação) para clínicas.
    Cada compra CONSTRÓI uma etapa da planta, nesta ordem:
@@ -9,10 +9,11 @@
    automação) com Ordens de Serviço (OS): cada quebra abre uma OS classificada
    e só o especialista da área atende; sem especialista, a OS fica aguardando
    (o jogador conserta na mão ou no puzzle da quebra grande).
-   Save v9 (usina-automacao-v9); migra da chave v8, da v6 (usada pela
-   v6/v7) e da v5 sem perder progresso. v9: remodelagem visual
-   semi-realista da interface (vidro escuro rosa/roxo saturado estilo
-   tycoon moderno), sem mudar jogabilidade. v8: menu Você (equipamentos do Sidney), evoluções
+   Save v10 (usina-automacao-v10); migra da chave v9, da v8, da v6
+   (usada pela v6/v7) e da v5 sem perder progresso. v10: redesign visual
+   completo do zero — identidade "medical tech premium sueca" (off-white
+   quente, teal/sálvia, coral suave, vidro fosco claro, luz diurna
+   escandinava), sem mudar jogabilidade. v8: menu Você (equipamentos do Sidney), evoluções
    por funcionário, RPG (nível/atributos/talentos/raridades), história,
    chefes de evento, fases após a Planta Fernanda Care, áudio refeito e
    polimento de interface. */
@@ -64,13 +65,14 @@ function pulsarSeMudou(el, chave) {
   el.dataset.chaveTransicao = chave;
   if (antes !== undefined && antes !== chave && !el.hidden) pulsar(el);
 }
-const SAVE_KEY = 'usina-automacao-v9';
+const SAVE_KEY = 'usina-automacao-v10';
+const SAVE_KEY_V9 = 'usina-automacao-v9'; /* só leitura, pra migrar */
 const SAVE_KEY_V8 = 'usina-automacao-v8'; /* só leitura, pra migrar */
 const SAVE_KEY_V6 = 'usina-automacao-v6'; /* v6 e v7 usavam esta chave; só leitura */
 const SAVE_KEY_V5 = 'usina-automacao-v5'; /* só leitura, pra migrar */
 
 /* ---------- ícones SVG próprios (sem emojis na interface) ----------
-   Desenhados do zero, traço currentColor estilo rosa/roxo neon: a cor vem
+   Desenhados do zero, traço currentColor na identidade teal/coral: a cor vem
    do CSS do contexto (.item .icone, menu, HUD, especialidade etc.).
    Uso em innerHTML: iconeSVG('raio'). Em texto puro (toast/HUD via
    textContent), o texto vai limpo, sem ícone. */
@@ -852,7 +854,7 @@ function tempoTxt(seg) {
   return h ? h + 'h ' + m + 'min' : m + 'min';
 }
 
-/* ---------- save v9 (migra da chave v8, da v6 da v6/v7 e da v5) ---------- */
+/* ---------- save v10 (migra da v9, da v8, da v6 da v6/v7 e da v5) ---------- */
 function salvar() {
   E.ultimo = Date.now();
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(E)); } catch (e) { /* segue o jogo */ }
@@ -924,7 +926,11 @@ function carregar() {
   try {
     let cru = localStorage.getItem(SAVE_KEY);
     let veioDoV5 = false, veioDeAntigo = false;
-    if (!cru) { /* sem save v9: tenta a chave v8, depois a v6 (v6/v7) */
+    if (!cru) { /* sem save v10: tenta v9, depois v8, depois a v6 (v6/v7) */
+      cru = localStorage.getItem(SAVE_KEY_V9);
+      veioDeAntigo = !!cru;
+    }
+    if (!cru) {
       cru = localStorage.getItem(SAVE_KEY_V8);
       veioDeAntigo = !!cru;
     }
@@ -986,7 +992,7 @@ function carregar() {
     E.chapas = Math.min(E.chapas || 0, capacidadeTotal());
     if (E.evento && Date.now() > E.evento.terminaEm) E.evento = null;
     sanitizarV8();
-    if (veioDeAntigo) salvar(); /* grava já na chave v9; saves antigos intactos */
+    if (veioDeAntigo) salvar(); /* grava já na chave v10; saves antigos intactos */
   } catch (e) { E = estadoNovo(); }
 }
 function estadoVisual() {
@@ -2730,7 +2736,7 @@ function atualizarBossHUD() {
 function avatarFernandaSVG() {
   return '<svg class="avatar-fernanda" width="72" height="72" viewBox="0 0 100 100" ' +
     'role="img" aria-label="Fernanda, CEO da Fernanda Care">' +
-    '<circle cx="50" cy="50" r="48" fill="#3b0f4d"/>' +
+    '<circle cx="50" cy="50" r="48" fill="#ddeae3"/>' +
     /* cabelo longo ondulado castanho com mechas loiras bem visíveis */
     '<path d="M50 8c-17 0-27 12-27 30 0 12-4 22-8 30 6 3 12 1 15-4-1 9 1 16 5 22h30c4-6 6-13 5-22 3 5 9 7 15 4-4-8-8-18-8-30 0-18-10-30-27-30z" fill="#5b3a29"/>' +
     /* mechas loiras grossas e claras, em fitas onduladas dos dois lados */
@@ -2747,19 +2753,19 @@ function avatarFernandaSVG() {
     '<ellipse cx="50" cy="42" rx="16" ry="18" fill="#f2c9a4"/>' +
     '<path d="M34 38c0-13 7-21 16-21s16 8 16 21c-5-7-10-9-16-9s-11 2-16 9z" fill="#5b3a29"/>' +
     /* oculos */
-    '<g fill="none" stroke="#2b0a36" stroke-width="2.2">' +
+    '<g fill="none" stroke="#173a3a" stroke-width="2.2">' +
     '<rect x="35" y="40" width="12" height="10" rx="3"/><rect x="53" y="40" width="12" height="10" rx="3"/>' +
     '<path d="M47 44h6M35 43l-4-2M65 43l4-2"/></g>' +
-    '<circle cx="41" cy="45" r="1.7" fill="#2b0a36"/><circle cx="59" cy="45" r="1.7" fill="#2b0a36"/>' +
-    '<path d="M43 55c2.4 2.6 11.6 2.6 14 0" stroke="#b5446e" stroke-width="2.4" fill="none" stroke-linecap="round"/>' +
-    '<circle cx="37" cy="52" r="2.6" fill="#f6a5b8" opacity=".7"/><circle cx="63" cy="52" r="2.6" fill="#f6a5b8" opacity=".7"/>' +
+    '<circle cx="41" cy="45" r="1.7" fill="#173a3a"/><circle cx="59" cy="45" r="1.7" fill="#173a3a"/>' +
+    '<path d="M43 55c2.4 2.6 11.6 2.6 14 0" stroke="#c85a44" stroke-width="2.4" fill="none" stroke-linecap="round"/>' +
+    '<circle cx="37" cy="52" r="2.6" fill="#eda58c" opacity=".7"/><circle cx="63" cy="52" r="2.6" fill="#eda58c" opacity=".7"/>' +
     /* kimono floral claro + top vermelho */
-    '<path d="M28 98c1-16 9-26 22-26s21 10 22 26z" fill="#f7e8f3"/>' +
-    '<path d="M41 74h18l-4 24H45z" fill="#d62839"/>' +
-    '<path d="M41 74L34 98M59 74l7 24" stroke="#e8b4d4" stroke-width="3" fill="none"/>' +
-    '<g fill="#ff8fab"><circle cx="34" cy="86" r="2.4"/><circle cx="67" cy="90" r="2.4"/>' +
+    '<path d="M28 98c1-16 9-26 22-26s21 10 22 26z" fill="#faf3e2"/>' +
+    '<path d="M41 74h18l-4 24H45z" fill="#b94a38"/>' +
+    '<path d="M41 74L34 98M59 74l7 24" stroke="#8fb8a8" stroke-width="3" fill="none"/>' +
+    '<g fill="#e8836b"><circle cx="34" cy="86" r="2.4"/><circle cx="67" cy="90" r="2.4"/>' +
     '<circle cx="63" cy="80" r="1.9"/><circle cx="37" cy="94" r="1.9"/></g>' +
-    '<g fill="#ffd54a"><circle cx="34" cy="86" r=".9"/><circle cx="67" cy="90" r=".9"/></g>' +
+    '<g fill="#c9a45c"><circle cx="34" cy="86" r=".9"/><circle cx="67" cy="90" r=".9"/></g>' +
     '</svg>';
 }
 
@@ -3485,7 +3491,7 @@ $('puzzle-manutentor').addEventListener('click', () => {
 
 function puzzleFios(dificuldade) {
   $('puzzle-instrucao').textContent = 'Ligue os fios: toque num fio da esquerda e no da mesma cor à direita.';
-  const cores = embaralhar(['#ff5c8a', '#00e5ff', '#ffd54a', '#69f0ae', '#b388ff', '#ff9f43'])
+  const cores = embaralhar(['#e8836b', '#14665f', '#c9a45c', '#8fb8a8', '#7fa8b8', '#dd9257'])
     .slice(0, Math.min(6, 4 + Math.floor(dificuldade / 4)));
   const area = $('puzzle-area');
   area.innerHTML = '';
@@ -3538,7 +3544,7 @@ function puzzleSequencia(dificuldade) {
   area.innerHTML = '';
   const grade = document.createElement('div');
   grade.className = 'simon-grade';
-  const cores = ['#ff5c8a', '#00e5ff', '#ffd54a', '#69f0ae'];
+  const cores = ['#e8836b', '#14665f', '#c9a45c', '#8fb8a8'];
   const botoes = cores.map((cor, i) => {
     const b = document.createElement('button');
     b.className = 'simon';

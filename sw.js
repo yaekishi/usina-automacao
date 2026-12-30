@@ -1,6 +1,6 @@
-const CACHE = 'usina-automacao-v9';
-const ARQUIVOS = ['./', 'index.html', 'style.css?v=9', 'app.js?v=9',
-  'cena3d.js?v=9', 'manifest.webmanifest'];
+const CACHE = 'usina-automacao-v10';
+const ARQUIVOS = ['./', 'index.html', 'style.css?v=10', 'app.js?v=10',
+  'cena3d.js?v=10', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
   e.waitUntil(caches.open(CACHE).then(c =>

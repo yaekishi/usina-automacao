@@ -1,16 +1,21 @@
-# Fernanda Care — Usina de Automação 3D (v9)
+# Fernanda Care — Usina de Automação 3D (v10)
 
 Jogo idle 3D do Sidney, homenagem à Fernanda: você começa num **terreno
 vazio** com uma bancada manual e constrói, obra por obra, a **Fernanda Care**
 — fábrica de equipamentos de fisioterapia pélvica (dispositivos de
 biofeedback/eletroestimulação e acessórios) para clínicas parceiras.
-Tom respeitoso e profissional, visual rosa/roxo suave com neon.
+Tom respeitoso e profissional. **v10: redesign visual completo do zero**
+— identidade "medical tech premium sueca": off-white quente, teal/sálvia,
+coral suave, vidro fosco claro, tipografia refinada, mundo 3D em luz
+diurna escandinava suave com materiais foscos premium (saiu o roxo/rosa
+neon). Jogabilidade e sistemas intactos.
 **Papéis**: a **Fernanda é a CEO** da Fernanda Care (escritório dela,
 decisões e missões de história vêm dela); o **Sidney é o personagem
 controlável, gerente de manutenção e operações** administrando a fábrica.
 
-**Save v9** (`localStorage`, chave `usina-automacao-v9`). Migra
-automaticamente da chave v8 (`usina-automacao-v8`), da v6
+**Save v10** (`localStorage`, chave `usina-automacao-v10`). Migra
+automaticamente da chave v9 (`usina-automacao-v9`), da v8
+(`usina-automacao-v8`), da v6
 (`usina-automacao-v6`, usada pela v6 e pela v7) e da v5
 (`usina-automacao-v5`) **sem perder progresso** (saves antigos ficam
 intactos): grana, construções e melhorias ficam; campos novos da v8
