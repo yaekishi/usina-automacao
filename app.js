@@ -54,6 +54,7 @@ function modal(titulo,texto){$('modal-titulo').textContent=titulo;$('modal-texto
 $('modal-ok').onclick=()=>$('modal').hidden=true;
 
 function render(){
+ if(window.Cena3D)Cena3D.sincronizar(E.geradores,taxa());
  $('energia').textContent='⚡ '+fmt(E.energia);
  $('taxa').textContent=fmt(taxa())+' /s · clique +'+fmt(porClique());
  $('prestigio-info').textContent=E.chips?('🌱 '+E.chips+' chips de planta (+'+Math.round(E.chips*10)+'% produção)'):'';
@@ -94,6 +95,7 @@ $('rele').addEventListener('pointerdown',ev=>{
  const critico=Math.random()<0.05;
  const ganho=porClique()*(critico?10:1);
  E.energia+=ganho;E.totalProduzido+=ganho;E.cliques++;
+ if(window.Cena3D)Cena3D.clique(critico);
  if(navigator.vibrate)navigator.vibrate(critico?60:15);
  bip(critico?1560:880);
  const f=document.createElement('div');f.className='flutuante'+(critico?' critico':'');

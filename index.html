@@ -23,6 +23,7 @@
 
 <main>
   <section id="painel">
+    <div id="cena3d" aria-hidden="true"></div>
     <button id="rele" aria-label="Acionar relé">
       <span id="rele-icone">🔌</span>
       <span id="rele-texto">ACIONAR</span>
@@ -52,7 +53,7 @@
       <h3>⚙️ Ajustes</h3>
       <button id="btn-som" class="btn">🔊 Som: ligado</button>
       <button id="btn-reset" class="btn perigo">🗑️ Resetar tudo</button>
-      <p class="mini">Progresso salvo automaticamente neste aparelho. Versão v1</p>
+      <p class="mini">Progresso salvo automaticamente neste aparelho. Versão v2</p>
     </div>
   </section>
 </main>
@@ -63,6 +64,8 @@
 </div></div>
 <div id="toast" hidden></div>
 
+<script src="https://unpkg.com/three@0.149.0/build/three.min.js"></script>
+<script src="cena3d.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
