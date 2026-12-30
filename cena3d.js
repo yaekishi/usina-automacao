@@ -13,13 +13,27 @@
      tentarPegar()               -> total de peças carregando, ou -1 se cheio
      venderCarregadas()          -> {qtd,total}
      vendaAutomatica(origem,qtd) -> valor ganho ('esteira'|'roboEmbalagem'|'agv')
-     maquinaQuebrou(nome) / maquinaConsertada(nome, porManutentor)
-     quebraGrande(nome) / ravenaBonus() / eventoResolvido(tipo)
+     maquinaQuebrou(nome) / quebraGrande(nome)
+     maquinaConsertada(nome, porManutentor, manutentorIndice|null)
+     osAtribuida(numeroOS, manutentorIndice)  (quando o NPC parte p/ a máquina)
+     ravenaBonus() / eventoResolvido(tipo)
+   Manutenção por especialidade (contrato com o app):
+     estado.manutentores: [{especialidade:'eletrica'|'mecanica'|'software',
+                            grau:0..4}]  (pool de até 18 NPCs, índice = posição)
+     estado.ordensServico: OS abertas [{numero, maquinaId,
+       tipo:'eletrica'|'mecanica'|'software', prioridade,
+       responsavelIndice: índice em manutentores ou null}]
+     Só vai à máquina quebrada o NPC da especialidade do tipo da OS dela
+     (sem OS sincronizada ainda, ou sem especialista livre, ninguém vai —
+     o jogador pode consertar manualmente). responsavelIndice, quando
+     não-null, é respeitado sem substituição. Prioridade maior primeiro.
+     niveis.manutentorTotal/manutentorSenior podem vir, mas a lista acima
+     é a fonte da verdade (niveis.manutentor não existe mais).
    Interface:
      Cena3D.iniciar(container, hooks) -> bool
      Cena3D.definirMovimento(x, z)
      Cena3D.sincronizar({niveis, construcoes, proxima, carregando, chapas,
-                         prestigio, estoquePecas})
+                         prestigio, estoquePecas, manutentores, ordensServico})
      Cena3D.construir(id, estadoVisual)   (anima a obra e sincroniza)
      Cena3D.eventoVisual(tipo, ativoBool)  pedidoUrgente|bau|demandaViral|
        concorrente|funcionarioDoente|certificacao|quedaEnergia|tempestade|
@@ -27,7 +41,16 @@
        auditoriaQualidade  (resolve no mundo -> hooks.eventoResolvido(tipo))
      Cena3D.puzzleResolvido(sucessoBool)   (quebra grande)
      Cena3D.ajustarZoom(delta) / Cena3D.definirZoom(fator)  (+ pinça/roda)
+     Zoom: botão + aproxima e - afasta (o app chama ajustarZoom(-1) no
+     + e ajustarZoom(1) no -; a cena compensa o sinal), abrir a pinça
+     aproxima/fechar afasta, roda pra cima aproxima/pra baixo afasta.
+     Resize/rotação: recalcula pelas dimensões reais do container
+     (resize + orientationchange + visualViewport + ResizeObserver,
+     com rAF/timeouts p/ o atraso do iOS); em retrato abre o FOV e
+     afasta a câmera p/ manter o enquadramento jogável.
      Cena3D._colisao = {colideCirculo, resolverMovimento}  (puro, Node ok)
+     Cena3D._manutencao = {escolherAtribuicoesOS, osDaMaquina,
+       assinaturaManutencao, tempoReparoManutentor, ...}  (puro, Node ok)
 */
 (function () {
   'use strict';
@@ -81,6 +104,267 @@
     return { minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2, ativo: true };
   }
 
+  /* ================= manutenção por especialidade (puro, Node ok) =================
+      eletricista: capacete amarelo + colete azul + maleta
+      mecânico:    capacete vermelho/laranja + colete laranja + chave
+      programador: capacete roxo + colete ciano + tablet/notebook
+     A cor é a do giroflex/anel da máquina quebrada com OS daquele tipo. */
+  var MAX_MANUTENTORES = 18; /* 6 por especialidade */
+  var ESPECIALIDADES = {
+    eletrica: {
+      nome: 'Eletricista', rotuloOS: 'ELÉTRICA', simbolo: 'raio',
+      capacete: 0xffd54a, colete: 0x1565c0, camisa: 0x37474f,
+      cor: 0xffd54a, corCss: '#ffd54a', ferramenta: 'maleta'
+    },
+    mecanica: {
+      nome: 'Mecânico', rotuloOS: 'MECÂNICA', simbolo: 'chave',
+      capacete: 0xff5722, colete: 0xff9800, camisa: 0x4e342e,
+      cor: 0xff9800, corCss: '#ff9800', ferramenta: 'chave'
+    },
+    software: {
+      nome: 'Programador', rotuloOS: 'SOFTWARE', simbolo: 'monitor',
+      capacete: 0x8e24aa, colete: 0x00bcd4, camisa: 0x311b92,
+      cor: 0xab47bc, corCss: '#ce93d8', ferramenta: 'tablet'
+    }
+  };
+  /* aceita o valor do contrato e aliases óbvios; desconhecido -> null
+     (null nunca casa com tipo de OS, então ninguém errado é despachado) */
+  function normalizarEspecialidade(valor) {
+    if (typeof valor !== 'string') return null;
+    var v = valor.trim().toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    if (v === 'eletrica' || v === 'eletricista' || v === 'eletrico') return 'eletrica';
+    if (v === 'mecanica' || v === 'mecanico') return 'mecanica';
+    if (v === 'software' || v === 'programador' || v === 'programacao') return 'software';
+    return null;
+  }
+  function grauValido(grau) {
+    var g = typeof grau === 'number' && isFinite(grau) ? Math.floor(grau) : 0;
+    return Math.max(0, Math.min(4, g));
+  }
+  function valorPrioridade(prioridade) {
+    if (typeof prioridade === 'number' && isFinite(prioridade)) return prioridade;
+    if (typeof prioridade === 'string') {
+      var p = prioridade.trim().toLowerCase()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      if (p === 'urgente') return 4;
+      if (p === 'critica') return 3;
+      if (p === 'alta') return 2;
+      if (p === 'media') return 1.5;
+      if (p === 'normal') return 1;
+      if (p === 'baixa') return 0;
+      var n = Number(p);
+      if (isFinite(n)) return n;
+    }
+    return 0;
+  }
+  function indiceValido(valor) {
+    if (valor === null || valor === undefined || valor === '') return null;
+    var n = Number(valor);
+    return isFinite(n) && Math.floor(n) === n && n >= 0 ? n : null;
+  }
+  /* OS aberta da máquina; se houver mais de uma, a de maior prioridade.
+     Sem OS (quebra recém-acontecida, app ainda não sincronizou) -> null. */
+  function osDaMaquina(ordensServico, maquinaId) {
+    if (!Array.isArray(ordensServico)) return null;
+    var melhor = null;
+    for (var i = 0; i < ordensServico.length; i++) {
+      var os = ordensServico[i];
+      if (!os || os.maquinaId !== maquinaId) continue;
+      if (!melhor || valorPrioridade(os.prioridade) > valorPrioridade(melhor.prioridade)) melhor = os;
+    }
+    return melhor;
+  }
+  /* Roteamento puro das OS. Entrada (descritores simples, sem THREE):
+       maquinas:     [{id, grande, ocupada}]  só as quebradas
+       manutentores: [{especialidade, grau, livre}]  índice = posição na lista
+       ordensServico: como no contrato
+     Saída: [{maquinaId, numero, tipo, prioridade, manutentorIndice}]
+     Regras: sem OS da máquina ninguém vai; só especialista do tipo da OS;
+     responsavelIndice não-null é aquele NPC ou ninguém (sem substituto,
+     mesmo se ele estiver ocupado ou for de outra especialidade); sem
+     responsável, livre da especialidade de maior grau; OS de maior
+     prioridade é atendida primeiro. */
+  function escolherAtribuicoesOS(entrada) {
+    entrada = entrada || {};
+    var maquinas = Array.isArray(entrada.maquinas) ? entrada.maquinas : [];
+    var equipe = Array.isArray(entrada.manutentores) ? entrada.manutentores : [];
+    var ordens = Array.isArray(entrada.ordensServico) ? entrada.ordensServico : [];
+    var trabalhos = [];
+    maquinas.forEach(function (m, ordem) {
+      if (!m || m.ocupada) return;
+      var os = osDaMaquina(ordens, m.id);
+      if (!os) return; /* aguardar o próximo sincronizar */
+      var tipo = normalizarEspecialidade(os.tipo);
+      if (!tipo) return;
+      trabalhos.push({
+        maquinaId: m.id, numero: os.numero, tipo: tipo, grande: !!m.grande,
+        prioridade: valorPrioridade(os.prioridade),
+        responsavelIndice: indiceValido(os.responsavelIndice), ordem: ordem
+      });
+    });
+    trabalhos.sort(function (a, b) {
+      return (b.prioridade - a.prioridade) || (a.ordem - b.ordem);
+    });
+    var usados = {};
+    var atribuicoes = [];
+    trabalhos.forEach(function (trabalho) {
+      var escolhido = null;
+      if (trabalho.responsavelIndice !== null) {
+        var responsavel = equipe[trabalho.responsavelIndice];
+        if (responsavel && responsavel.livre && !usados[trabalho.responsavelIndice] &&
+            normalizarEspecialidade(responsavel.especialidade) === trabalho.tipo) {
+          escolhido = trabalho.responsavelIndice;
+        }
+      } else {
+        for (var i = 0; i < equipe.length; i++) {
+          var candidato = equipe[i];
+          if (!candidato || !candidato.livre || usados[i]) continue;
+          if (normalizarEspecialidade(candidato.especialidade) !== trabalho.tipo) continue;
+          if (escolhido === null ||
+              grauValido(candidato.grau) > grauValido(equipe[escolhido].grau)) {
+            escolhido = i;
+          }
+        }
+      }
+      if (escolhido === null) return; /* sem especialista: máquina espera */
+      usados[escolhido] = true;
+      atribuicoes.push({
+        maquinaId: trabalho.maquinaId, numero: trabalho.numero, tipo: trabalho.tipo,
+        prioridade: trabalho.prioridade, manutentorIndice: escolhido
+      });
+    });
+    return atribuicoes;
+  }
+  /* assinatura p/ o sincronizar() reagir só quando equipe/OS mudam de fato
+     (objetos novos com o mesmo conteúdo não reconstroem nada) */
+  function assinaturaManutencao(manutentores, ordensServico) {
+    var equipe = Array.isArray(manutentores) ? manutentores : [];
+    var ordens = Array.isArray(ordensServico) ? ordensServico : [];
+    return JSON.stringify([
+      equipe.map(function (m) {
+        return m ? [normalizarEspecialidade(m.especialidade), grauValido(m.grau)] : null;
+      }),
+      ordens.map(function (os) {
+        return os ? [os.numero, os.maquinaId, normalizarEspecialidade(os.tipo),
+          valorPrioridade(os.prioridade), indiceValido(os.responsavelIndice)] : null;
+      })
+    ]);
+  }
+  /* segundos de conserto do NPC: grau manda, especialidade certa dá leve
+     bônus (o roteamento garante que é sempre a certa); quebra grande só
+     grau>=2 resolve rápido, grau menor demora bem mais. */
+  function tempoReparoManutentor(ent, m) {
+    var grau = grauValido(ent && ent.grau);
+    var base = 9 / (0.55 + 0.42 * grau);
+    var tipo = m ? normalizarEspecialidade(m.osTipo || m.tipo) : null;
+    if (tipo && normalizarEspecialidade(ent && ent.especialidade) === tipo) base *= 0.85;
+    else if (tipo) base *= 1.8; /* não deveria acontecer: roteamento barra */
+    if (m && m.grande) base *= grau >= 3 ? 1.15 : (grau >= 2 ? 1.45 : 3.2);
+    if (m && m.lento) base *= 1.7;
+    return Math.max(1.8, base);
+  }
+  /* vagas de espera na base de manutenção (-12.2,-16.2): 18 lugares fora
+     dos colisores da base, do alimentador e da injetora */
+  var VAGAS_BASE_MANUTENCAO = [
+    [-13.1, -14.15], [-12.28, -14.15], [-11.46, -14.15], [-10.64, -14.15], [-9.82, -14.15], [-9.0, -14.15],
+    [-13.1, -13.25], [-12.32, -13.25], [-11.54, -13.25], [-10.76, -13.25],
+    [-9.6, -15.15], [-8.75, -15.15], [-7.9, -15.15], [-7.05, -15.15],
+    [-9.6, -16.05], [-8.75, -16.05], [-7.9, -16.05], [-7.05, -16.05]
+  ];
+  function posicaoBaseManutentor(indice) {
+    var vaga = VAGAS_BASE_MANUTENCAO[Math.abs(indice | 0) % VAGAS_BASE_MANUTENCAO.length];
+    return { x: vaga[0], z: vaga[1] };
+  }
+
+  /* ================= enquadramento por formato de tela (puro) =================
+     Paisagem: FOV 50 e distância padrão. Retrato: o campo horizontal
+     encolhe muito, então abre o FOV (até 60) e afasta a câmera (até
+     1,3x) pra continuar enxergando o personagem e os arredores sem
+     distorcer. Transição suave conforme o aspecto diminui. */
+  function enquadramentoCamera(largura, altura) {
+    var w = typeof largura === 'number' && largura > 0 ? largura : 1;
+    var h = typeof altura === 'number' && altura > 0 ? altura : 1;
+    var aspecto = w / h;
+    var t = Math.max(0, Math.min(1, (1.35 - aspecto) / (1.35 - 0.45)));
+    return {
+      largura: Math.max(1, Math.round(w)),
+      altura: Math.max(1, Math.round(h)),
+      aspecto: aspecto,
+      retrato: aspecto < 1,
+      fov: 50 + 10 * t,
+      fatorDistancia: 1 + 0.3 * t
+    };
+  }
+  /* Zoom: valor maior = câmera mais perto (altura/distância divididas
+     por ele). Sinais (puros, testáveis):
+       botões do app: "+" chama ajustarZoom(-1) e "-" chama (+1), então
+         delta negativo APROXIMA e positivo AFASTA aqui;
+       pinça: abrir os dedos (distância nova > anterior) aproxima,
+         fechar afasta;
+       roda: rolar pra cima/frente (deltaY < 0) aproxima, pra baixo
+         (deltaY > 0) afasta. */
+  function limitarZoom(valor) {
+    return Math.max(0.5, Math.min(2.4, valor));
+  }
+  function zoomAposDelta(zoomAtual, delta) {
+    if (typeof delta !== 'number' || !delta || !isFinite(delta)) return zoomAtual;
+    var passo = Math.abs(delta) > 0.9 ? Math.sign(delta) * 0.2 : delta;
+    return limitarZoom(zoomAtual * (1 - passo));
+  }
+  function zoomAposPinca(zoomAtual, distanciaAnterior, distanciaNova) {
+    if (!(distanciaAnterior > 0) || !(distanciaNova > 0)) return zoomAtual;
+    return limitarZoom(zoomAtual * distanciaNova / distanciaAnterior);
+  }
+  function zoomAposRoda(zoomAtual, deltaY) {
+    if (typeof deltaY !== 'number' || !isFinite(deltaY)) return zoomAtual;
+    return limitarZoom(zoomAtual * Math.exp(-deltaY * 0.0012));
+  }
+
+  /* ================= fade de paredes/telhado (puro) =================
+     Dentro do galpão, paredes e telhado ficam transparentes; fora, só
+     a parede que estiver entre a câmera e o personagem (segmento
+     câmera->jogador cruzando a caixa da parede, no plano XZ). A sala
+     limpa segue a mesma regra. Colisão não muda: é só opacidade. */
+  function segmentoCruzaCaixa(x1, z1, x2, z2, caixa) {
+    var dx = x2 - x1, dz = z2 - z1, tMin = 0, tMax = 1;
+    function slab(origem, delta, minimo, maximo) {
+      if (Math.abs(delta) < 1e-9) return origem >= minimo && origem <= maximo;
+      var ta = (minimo - origem) / delta, tb = (maximo - origem) / delta;
+      if (ta > tb) { var tmp = ta; ta = tb; tb = tmp; }
+      tMin = Math.max(tMin, ta);
+      tMax = Math.min(tMax, tb);
+      return tMin <= tMax;
+    }
+    return slab(x1, dx, caixa.minX, caixa.maxX) &&
+      slab(z1, dz, caixa.minZ, caixa.maxZ);
+  }
+  var CAIXAS_PAREDES = {
+    sul: { minX: -14, maxX: 24, minZ: -5.25, maxZ: -4.75 },
+    norte: { minX: -14, maxX: 24, minZ: -18.25, maxZ: -17.75 },
+    oeste: { minX: -14.25, maxX: -13.75, minZ: -18, maxZ: -5 },
+    leste: { minX: 23.75, maxX: 24.25, minZ: -18, maxZ: -5 },
+    salaLimpa: { minX: 0.8, maxX: 7.2, minZ: -15.8, maxZ: -9.2 }
+  };
+  function alvosFadeParedes(jogador, cameraPos) {
+    var dentroGalpao = jogador.x > -14 && jogador.x < 24 &&
+      jogador.z > -18 && jogador.z < -5;
+    function entre(nome) {
+      return segmentoCruzaCaixa(cameraPos.x, cameraPos.z,
+        jogador.x, jogador.z, CAIXAS_PAREDES[nome]);
+    }
+    var sul = dentroGalpao || entre('sul');
+    var norte = dentroGalpao || entre('norte');
+    var oeste = dentroGalpao || entre('oeste');
+    var leste = dentroGalpao || entre('leste');
+    return {
+      dentroGalpao: dentroGalpao, sul: sul, norte: norte,
+      oeste: oeste, leste: leste,
+      telhado: dentroGalpao || sul || norte || oeste || leste,
+      salaLimpa: entre('salaLimpa')
+    };
+  }
+
   /* ================= estado / layout ================= */
   var hooks = null;
   var renderer = null, scene = null, camera = null, clock = null;
@@ -120,18 +404,18 @@
     'salaLimpa', 'roboMontagem', 'testesQualidade', 'roboEmbalagem', 'agv',
     'expansao', 'linhaCompleta', 'fernandaCare'];
   var NOMES = {
-    galpao: '🌸 GALPÃO', injetora: '💗 INJETORA DE SILICONE', esteira: 'ESTEIRA',
-    alimentador: 'ALIMENTADOR', roboSoldaPlaca: '🤖 SOLDA DE PLACA',
-    salaLimpa: '✨ SALA LIMPA', roboMontagem: '🤖 MONTAGEM PRECISA',
-    testesQualidade: '📈 TESTES E CALIBRAÇÃO', roboEmbalagem: '🎁 EMBALAGEM',
-    agv: 'AGV 🤖', expansao: '🏗️ EXPANSÃO',
-    linhaCompleta: '✨ LINHA COMPLETA', fernandaCare: '🌸 FERNANDA CARE'
+    galpao: 'GALPÃO', injetora: 'INJETORA DE SILICONE', esteira: 'ESTEIRA',
+    alimentador: 'ALIMENTADOR', roboSoldaPlaca: 'SOLDA DE PLACA',
+    salaLimpa: 'SALA LIMPA', roboMontagem: 'MONTAGEM PRECISA',
+    testesQualidade: 'TESTES E CALIBRAÇÃO', roboEmbalagem: 'EMBALAGEM',
+    agv: 'AGV', expansao: 'EXPANSÃO',
+    linhaCompleta: 'LINHA COMPLETA', fernandaCare: 'FERNANDA CARE'
   };
   /* caixa do holograma/fundação de cada obra: {x,z,w,h,d} */
   var HOLO = {
     galpao: { x: 5, z: -11.5, w: 38, h: 6, d: 13 },
     injetora: { x: -8.5, z: -11.5, w: 3.6, h: 4.4, d: 4.2 },
-    esteira: { x: 19.5, z: -2, w: 2, h: 1.4, d: 11 },
+    esteira: { x: 19.5, z: -4, w: 2, h: 1.4, d: 15 },
     alimentador: { x: -13.5, z: LINHA_Z, w: 7.5, h: 1.4, d: 1.8 },
     roboSoldaPlaca: { x: -2.5, z: -14.6, w: 2, h: 3.2, d: 2 },
     salaLimpa: { x: 4, z: -12.4, w: 6.6, h: 4, d: 6.8 },
@@ -179,6 +463,49 @@
     var m = new THREE.Mesh(geoCaixa(w, h, d), mat(cor, emissivo, intensidade));
     m.position.set(x || 0, y || 0, z || 0);
     return m;
+  }
+  /* materiais dedicados (fora do cache compartilhado) p/ paredes e
+     telhado que somem com fade; transparentes desde o início p/ a
+     transição não trocar de programa nem piscar */
+  var partesFade = []; /* [{nome, materiais:[{material,base}], opacidade}] */
+  function materialFade(cor, emissivo, intensidade, opacidadeBase) {
+    return new THREE.MeshStandardMaterial({
+      color: cor, roughness: 0.55, metalness: 0.22,
+      emissive: emissivo || 0x000000, emissiveIntensity: intensidade || 0,
+      transparent: true,
+      opacity: opacidadeBase === undefined ? 1 : opacidadeBase,
+      depthWrite: false
+    });
+  }
+  function registrarParteFade(nome, materiais) {
+    var entrada = {
+      nome: nome, opacidade: 1,
+      materiais: materiais.map(function (item) {
+        return item && item.material ? item
+          : { material: item, base: item.opacity === undefined ? 1 : item.opacity };
+      })
+    };
+    partesFade.push(entrada);
+    return entrada;
+  }
+  function caixaComMaterial(w, h, d, material, x, y, z) {
+    var m = new THREE.Mesh(geoCaixa(w, h, d), material);
+    m.position.set(x || 0, y || 0, z || 0);
+    return m;
+  }
+  /* opacidade suave (~0,5s) até o alvo de cada parede/telhado/sala */
+  function atualizarFadeParedes(dt) {
+    if (!jogador || !camera || !partesFade.length) return;
+    var alvos = alvosFadeParedes(jogador.position, camera.position);
+    partesFade.forEach(function (parte) {
+      var alvo = alvos[parte.nome] ? 0.14 : 1;
+      if (Math.abs(parte.opacidade - alvo) <= 0.001) return;
+      parte.opacidade += (alvo - parte.opacidade) * Math.min(1, dt * 4.5);
+      if (Math.abs(parte.opacidade - alvo) <= 0.01) parte.opacidade = alvo;
+      parte.materiais.forEach(function (item) {
+        item.material.opacity = item.base * parte.opacidade;
+      });
+    });
   }
   function cilindro(rTopo, rBase, h, cor, x, y, z, emissivo, intensidade) {
     var chave = 'c' + rTopo + ',' + rBase + ',' + h;
@@ -366,7 +693,11 @@
     g.add(caixa(0.8, 0.16, 0.48, 0xfff176, 0, 1.32, 0, 0xffeb3b, 0.5)); /* faixa refletiva */
     var coleteMesh = null;
     if (opcoes.colete) { coleteMesh = caixa(0.82, 0.55, 0.5, opcoes.colete, 0, 1.55, 0, opcoes.colete, 0.25); g.add(coleteMesh); }
-    if (opcoes.mochila) g.add(caixa(0.62, 0.78, 0.3, 0x6d4c41, 0, 1.5, -0.4));
+    var mochilaMesh = null;
+    if (opcoes.mochila) {
+      mochilaMesh = caixa(0.62, 0.78, 0.3, 0x6d4c41, 0, 1.5, -0.4);
+      g.add(mochilaMesh);
+    }
     var bracoE = membro(-0.52, 1.85, corCamisa, 0.26, 0.85, 0.3);
     var bracoD = membro(0.52, 1.85, corCamisa, 0.26, 0.85, 0.3);
     g.add(esfera(0.36, opcoes.pele || 0xf2c79b, 0, 2.28, 0));
@@ -393,6 +724,7 @@
     g.userData = {
       pernaE: pernaE, pernaD: pernaD, bracoE: bracoE, bracoD: bracoD,
       chave: chave, torso: torso, coleteMesh: coleteMesh,
+      camisaMeshes: [torso, bracoE.children[0], bracoD.children[0]], mochilaMesh: mochilaMesh,
       capaceteMesh: capacete, abaCapacete: abaCapacete,
       fase: Math.random() * 6.28, angulo: 0
     };
@@ -441,6 +773,10 @@
   var timerComponente = 0, timerEsteira = 0, timerVenda = 0, timerAlimentador = 0;
   var timerEntrega = 0, timerEmbalagem = 0;
   var zoom = 1, zoomAlvo = 1;
+  /* enquadramento atual/alvo (retrato abre FOV e afasta; ver
+     enquadramentoCamera) — interpolados no atualizar() p/ não pular */
+  var fovAlvoCamera = 50;
+  var fatorDistanciaCamera = 1, fatorDistanciaAlvoCamera = 1;
   var colisoresAtivos = [];
   var colisorAgv = aabb(26.5, 6.5, 1.9, 2.5);
   var colisorEmpilhadeira = aabb(28.6, 3.5, 1.7, 2.3);
@@ -565,7 +901,7 @@
     seguranca(4, -12.4, 7.6, 7.8);
     seguranca(10.5, -12.6, 4.2, 5.6);
     seguranca(15.5, -12.8, 3.8, 5.4);
-    seguranca(19.5, -2, 3, 12);
+    seguranca(19.5, -4, 3, 16);
     seguranca(POS.palete.x, POS.palete.z, 3.4, 3.4);
     /* caminho de fluxo pintado doca -> produção -> expedição */
     ctx.strokeStyle = 'rgba(236,64,122,0.5)'; ctx.lineWidth = 7; ctx.setLineDash([16, 12]);
@@ -749,7 +1085,7 @@
     arco.add(caixa(0.35, 3.6, 0.35, 0x8e24aa, -2.7, 1.8, 0, 0xab47bc, 0.4));
     arco.add(caixa(0.35, 3.6, 0.35, 0x8e24aa, 2.7, 1.8, 0, 0xab47bc, 0.4));
     arco.add(caixa(6, 0.5, 0.4, 0xf48fb1, 0, 3.75, 0, 0xec407a, 0.55));
-    var rotArco = rotulo('🌸 Fernanda Care', '#f8bbd0', 5.6);
+    var rotArco = rotulo('Fernanda Care', '#f8bbd0', 5.6);
     rotArco.position.set(0, 4.6, 0);
     arco.add(rotArco);
     arco.position.set(POS.entrada.x, 0, 16.7);
@@ -819,15 +1155,15 @@
     carrosRua.push({ grupo: c2, dir: -1, velocidade: 6.4, faixa: 20.85 });
     /* carros parados nas vagas */
     [[-27.9, 9.4, 0x42a5f5], [-22.1, 9.4, 0xf48fb1], [17.5, 13.8, 0xffffff]].forEach(function (p) {
-      var parado = carro(p[2], p[2] === 0xffffff, p[2] === 0xffffff ? '🏥 CLÍNICA' : null);
+      var parado = carro(p[2], p[2] === 0xffffff, p[2] === 0xffffff ? 'CLÍNICA' : null);
       parado.position.set(p[0], 0, p[1]);
       parado.rotation.y = p[2] === 0xffffff ? Math.PI : 0;
       scene.add(parado);
       colisoresCarrosParados.push(aabb(p[0], p[1], 2, 4.4));
     });
-    rotuloArea('🚗 ESTACIONAMENTO', '#9fa8da', -23, 5.2, 3.2, 5);
-    rotuloArea('📦 DOCA', '#b39ddb', -23, -15.5, 4.2, 4.4);
-    rotuloArea('🚚 EXPEDIÇÃO', '#80cbc4', 23, -3.4, 3.6, 5);
+    rotuloArea('ESTACIONAMENTO', '#9fa8da', -23, 5.2, 3.2, 5);
+    rotuloArea('DOCA', '#b39ddb', -23, -15.5, 4.2, 4.4);
+    rotuloArea('EXPEDIÇÃO', '#80cbc4', 23, -3.4, 3.6, 5);
   }
 
   /* ================= fase 0: pilha, bancada, mesinha ================= */
@@ -849,12 +1185,12 @@
     var anelPilha = anelChao(1.9, 0xba68c8, 0.8);
     anelPilha.position.set(0, 0.04, 2.6);
     pilhaGrupo.add(anelPilha);
-    var rotPilha = rotulo('🧩 COMPONENTES', '#ce93d8', 4.2);
+    var rotPilha = rotulo('COMPONENTES', '#ce93d8', 4.2);
     rotPilha.position.set(0, 3.6, 0);
     pilhaGrupo.add(rotPilha);
     pilhaGrupo.position.set(POS.pilha.x, 0, POS.pilha.z);
     scene.add(pilhaGrupo);
-    placaSemEntrega = rotulo('🚫 SEM ENTREGA', '#ff8a80', 4.6);
+    placaSemEntrega = rotulo('SEM ENTREGA', '#ff8a80', 4.6);
     placaSemEntrega.position.set(POS.pilha.x, 4.6, POS.pilha.z + 1);
     placaSemEntrega.visible = false;
     scene.add(placaSemEntrega);
@@ -882,7 +1218,7 @@
     marteloBancada.add(bracoMartelo);
     marteloBancada.userData = { braco: bracoMartelo };
     bancada.add(marteloBancada);
-    var rotBancada = rotulo('🔨 BANCADA MANUAL', '#f8bbd0', 4);
+    var rotBancada = rotulo('BANCADA MANUAL', '#f8bbd0', 4);
     rotBancada.position.set(0, 3.1, 0);
     bancada.add(rotBancada);
     bancada.position.set(POS.bancada.x, 0, POS.bancada.z);
@@ -902,7 +1238,7 @@
     coracaoVenda = esfera(0.34, 0xec407a, 0, 3.0, 0, 0xd81b60, 1.1);
     coracaoVenda.scale.set(1, 0.9, 0.55);
     mesinha.add(coracaoVenda);
-    var rotMesinha = rotulo('💗 RECEPÇÃO · VENDA', '#f8bbd0', 4.6);
+    var rotMesinha = rotulo('RECEPÇÃO · VENDA', '#f8bbd0', 4.6);
     rotMesinha.position.set(0, 4.1, 0);
     mesinha.add(rotMesinha);
     mesinha.position.set(POS.mesinha.x, 0, POS.mesinha.z);
@@ -912,51 +1248,96 @@
     scene.add(anelMesinha);
   }
 
-  /* ================= galpão ================= */
-  function parede(g, x, z, w, d, h, cor) {
-    var m = caixa(w, h || 5.6, d, cor || 0xf3e5f5, x, (h || 5.6) / 2, z);
-    g.add(m);
-    return m;
-  }
+  /* ================= galpão =================
+     Cada parede/telhado tem materiais próprios registrados no fade:
+     dentro do galpão (ou com a parede entre câmera e personagem) eles
+     ficam transparentes com transição suave; a colisão não muda. */
+  var janelasMatsGalpao = [];
   function construirGalpao() {
     var g = new THREE.Group();
-    janelasMat = new THREE.MeshStandardMaterial({
-      color: 0xb3e5fc, emissive: 0x81d4fa, emissiveIntensity: 0.35, roughness: 0.25
-    });
-    /* paredes: sul com 2 portões, oeste com abertura do alimentador */
-    parede(g, -12, -5, 4, 0.35); parede(g, 5.65, -5, 25.3, 0.35); parede(g, 22.35, -5, 3.3, 0.35);
-    parede(g, -8.5, -5, 3, 0.35, 1.4).position.y = 4.9;       /* verga portão oeste */
-    parede(g, 19.5, -5, 2.4, 0.35, 1.4).position.y = 4.9;     /* verga portão leste */
-    parede(g, 5, -18, 38.4, 0.35);
-    parede(g, -14, -15.4, 0.35, 5.2); parede(g, -14, -7.6, 0.35, 5.2);
-    parede(g, -14, -11.5, 0.35, 2.6, 3.2).position.y = 4.0;
-    parede(g, 24, -11.5, 0.35, 13.4);
-    /* faixa rosa + pilares roxos */
-    g.add(caixa(38.4, 0.7, 0.42, 0xf48fb1, 5, 5.25, -5, 0xec407a, 0.45));
-    g.add(caixa(38.4, 0.7, 0.42, 0xf48fb1, 5, 5.25, -18, 0xec407a, 0.45));
-    for (var px = -14; px <= 24; px += 6.33) {
-      g.add(caixa(0.45, 5.6, 0.5, 0x8e24aa, px, 2.8, -5, 0xab47bc, 0.25));
-      g.add(caixa(0.45, 5.6, 0.5, 0x8e24aa, px, 2.8, -18, 0xab47bc, 0.25));
+    janelasMatsGalpao = [];
+    function matJanela() {
+      var m = new THREE.MeshStandardMaterial({
+        color: 0xb3e5fc, emissive: 0x81d4fa, emissiveIntensity: 0.35,
+        roughness: 0.25, transparent: true, opacity: 1, depthWrite: false
+      });
+      janelasMatsGalpao.push(m);
+      return m;
     }
-    /* janelas brilhando */
-    function janela(x, y, z, w, rotY) {
-      var j = new THREE.Mesh(geoCaixa(w, 1.5, 0.1), janelasMat);
+    function matsParede() {
+      return {
+        parede: materialFade(0xf3e5f5),
+        faixa: materialFade(0xf48fb1, 0xec407a, 0.45),
+        pilar: materialFade(0x8e24aa, 0xab47bc, 0.25),
+        janela: matJanela()
+      };
+    }
+    var mats = {
+      sul: matsParede(), norte: matsParede(),
+      oeste: matsParede(), leste: matsParede(),
+      telhado: {
+        viga: materialFade(0x6a1b9a),
+        beiral: materialFade(0x8e24aa, 0xab47bc, 0.25),
+        painel: materialFade(0xf8bbd0, 0, 0, 0.4)
+      }
+    };
+    mats.telhado.painel.side = THREE.DoubleSide;
+    janelasMat = mats.sul.janela;
+    var fadeSul = registrarParteFade('sul',
+      [mats.sul.parede, mats.sul.faixa, mats.sul.pilar, mats.sul.janela]);
+    registrarParteFade('norte',
+      [mats.norte.parede, mats.norte.faixa, mats.norte.pilar, mats.norte.janela]);
+    registrarParteFade('oeste', [mats.oeste.parede, mats.oeste.janela]);
+    registrarParteFade('leste', [mats.leste.parede, mats.leste.janela]);
+    registrarParteFade('telhado',
+      [mats.telhado.viga, mats.telhado.beiral, mats.telhado.painel]);
+    function parede(x, z, w, d, material, h) {
+      var m = caixaComMaterial(w, h || 5.6, d, material, x, (h || 5.6) / 2, z);
+      g.add(m);
+      return m;
+    }
+    /* paredes: sul com 2 portões, oeste com abertura do alimentador */
+    parede(-12, -5, 4, 0.35, mats.sul.parede);
+    parede(5.65, -5, 25.3, 0.35, mats.sul.parede);
+    parede(22.35, -5, 3.3, 0.35, mats.sul.parede);
+    parede(-8.5, -5, 3, 0.35, mats.sul.parede, 1.4).position.y = 4.9;  /* verga portão oeste */
+    parede(19.5, -5, 2.4, 0.35, mats.sul.parede, 1.4).position.y = 4.9; /* verga portão leste */
+    parede(5, -18, 38.4, 0.35, mats.norte.parede);
+    parede(-14, -15.4, 0.35, 5.2, mats.oeste.parede);
+    parede(-14, -7.6, 0.35, 5.2, mats.oeste.parede);
+    parede(-14, -11.5, 0.35, 2.6, mats.oeste.parede, 3.2).position.y = 4.0;
+    parede(24, -11.5, 0.35, 13.4, mats.leste.parede);
+    /* faixa rosa + pilares roxos */
+    g.add(caixaComMaterial(38.4, 0.7, 0.42, mats.sul.faixa, 5, 5.25, -5));
+    g.add(caixaComMaterial(38.4, 0.7, 0.42, mats.norte.faixa, 5, 5.25, -18));
+    for (var px = -14; px <= 24; px += 6.33) {
+      g.add(caixaComMaterial(0.45, 5.6, 0.5, mats.sul.pilar, px, 2.8, -5));
+      g.add(caixaComMaterial(0.45, 5.6, 0.5, mats.norte.pilar, px, 2.8, -18));
+    }
+    /* janelas brilhando (somem junto com a parede delas) */
+    function janela(x, y, z, w, rotY, material) {
+      var j = new THREE.Mesh(geoCaixa(w, 1.5, 0.1), material);
       j.position.set(x, y, z); j.rotation.y = rotY || 0;
       g.add(j);
     }
-    for (var jx = -11; jx <= 21; jx += 4) { janela(jx, 3.9, -17.78, 2.6); if (jx > -6 && jx < 17) janela(jx, 3.9, -4.78, 2.6); }
-    for (var jz = -16; jz <= -7; jz += 3) { janela(-13.78, 3.9, jz, 2, Math.PI / 2); janela(23.78, 3.9, jz, 2, Math.PI / 2); }
-    /* telhado parcial: vigas + painéis translúcidos só na faixa norte,
-       pra câmera enxergar o interior */
-    var matTelhado = new THREE.MeshStandardMaterial({
-      color: 0xf8bbd0, transparent: true, opacity: 0.4, roughness: 0.4, side: THREE.DoubleSide
-    });
-    for (var vx = -13; vx <= 23; vx += 4.5) g.add(caixa(0.28, 0.32, 13.4, 0x6a1b9a, vx, 5.85, -11.5));
-    var painel = new THREE.Mesh(geoCaixa(38.4, 0.12, 4.2), matTelhado);
+    for (var jx = -11; jx <= 21; jx += 4) {
+      janela(jx, 3.9, -17.78, 2.6, 0, mats.norte.janela);
+      if (jx > -6 && jx < 17) janela(jx, 3.9, -4.78, 2.6, 0, mats.sul.janela);
+    }
+    for (var jz = -16; jz <= -7; jz += 3) {
+      janela(-13.78, 3.9, jz, 2, Math.PI / 2, mats.oeste.janela);
+      janela(23.78, 3.9, jz, 2, Math.PI / 2, mats.leste.janela);
+    }
+    /* telhado parcial: vigas + painéis translúcidos só na faixa norte;
+       com o jogador dentro, vigas e painel somem no fade */
+    for (var vx = -13; vx <= 23; vx += 4.5) {
+      g.add(caixaComMaterial(0.28, 0.32, 13.4, mats.telhado.viga, vx, 5.85, -11.5));
+    }
+    var painel = new THREE.Mesh(geoCaixa(38.4, 0.12, 4.2), mats.telhado.painel);
     painel.position.set(5, 6.05, -16.1); painel.rotation.x = 0.1;
     g.add(painel);
-    g.add(caixa(38.4, 0.4, 0.4, 0x8e24aa, 5, 5.95, -5));
-    var rot = rotulo('🌸 PRODUÇÃO · Fernanda Care', '#f8bbd0', 8.5);
+    g.add(caixaComMaterial(38.4, 0.4, 0.4, mats.telhado.beiral, 5, 5.95, -5));
+    var rot = rotulo('PRODUÇÃO · Fernanda Care', '#f8bbd0', 8.5);
     rot.position.set(5, 7.3, -5);
     g.add(rot);
     /* iluminação interna */
@@ -976,16 +1357,20 @@
       g.add(luz);
       luzesGalpao.push(luz);
     });
-    /* portões deslizantes */
+    /* portões deslizantes (vidro e moldura somem com a parede sul) */
     portoes = [];
     function portao(x, largura, deslizaPara) {
       var painelG = new THREE.Group();
       var vidro = new THREE.Mesh(geoCaixa(largura, 4.1, 0.14),
-        new THREE.MeshStandardMaterial({ color: 0xce93d8, transparent: true, opacity: 0.45, roughness: 0.3 }));
+        new THREE.MeshStandardMaterial({
+          color: 0xce93d8, transparent: true, opacity: 0.45,
+          roughness: 0.3, depthWrite: false
+        }));
       vidro.position.y = 2.05;
       painelG.add(vidro);
-      painelG.add(caixa(largura, 0.3, 0.2, 0x8e24aa, 0, 4.15, 0, 0xab47bc, 0.5));
-      painelG.add(caixa(largura, 0.3, 0.2, 0x8e24aa, 0, 0.15, 0, 0xab47bc, 0.5));
+      fadeSul.materiais.push({ material: vidro.material, base: 0.45 });
+      painelG.add(caixaComMaterial(largura, 0.3, 0.2, mats.sul.pilar, 0, 4.15, 0));
+      painelG.add(caixaComMaterial(largura, 0.3, 0.2, mats.sul.pilar, 0, 0.15, 0));
       painelG.position.set(x, 0, -5);
       g.add(painelG);
       var entrada = {
@@ -1024,7 +1409,7 @@
     g.add(cilindro(0.16, 0.16, 1.6, 0xb39ddb, 1.25, 3.1, 0.9));
     var luzStatus = esfera(0.14, 0x69f0ae, 1.25, 4.55, 0.9, 0x00c853, 1.6);
     g.add(luzStatus);
-    var rot = rotulo('💗 INJETORA DE SILICONE', '#f8bbd0', 5.2);
+    var rot = rotulo('INJETORA DE SILICONE', '#f8bbd0', 5.2);
     rot.position.set(0, 5.6, 0);
     g.add(rot);
     g.position.set(POS.injetora.x, 0, LINHA_Z);
@@ -1054,17 +1439,21 @@
   }
   function construirEsteira() {
     var g = new THREE.Group();
-    var belt = esteiraVisual(10.5, 0xec407a);
-    belt.position.set(19.5, 0, -1.75);
+    /* da saída da linha (19.5,-11.5, DENTRO do galpão) atravessando o
+       portão leste até a expedição (z=3.5): antes ela começava em
+       z=-7, quase toda fora, e de dentro do galpão não se via esteira */
+    var belt = esteiraVisual(15, 0xec407a);
+    belt.position.set(19.5, 0, -4);
     g.add(belt);
     var caixas = [];
     for (var j = 0; j < 7; j++) {
       var cx = caixinhaProduto(1.05);
       cx.userData.t = j / 7;
+      cx.position.set(19.5, 0.88, -11.5 + cx.userData.t * 15);
       g.add(cx); caixas.push(cx);
     }
     var rot = rotulo('ESTEIRA', '#f8bbd0', 3.4);
-    rot.position.set(19.5, 2.9, -1.75);
+    rot.position.set(19.5, 2.9, -8.2); /* trecho de dentro do galpão */
     g.add(rot);
     /* balcão da expedição (clínicas) */
     balcaoGrupo = new THREE.Group();
@@ -1073,7 +1462,7 @@
     balcaoGrupo.add(caixa(0.95, 0.65, 0.1, 0x1a0b2e, -1.3, 1.85, -0.3, 0x00e5ff, 0.9));
     balcaoGrupo.add(caixinhaProduto(1.1)).children;
     balcaoGrupo.children[balcaoGrupo.children.length - 1].position.set(1.2, 1.41, 0);
-    var rotBalcao = rotulo('🏥 EXPEDIÇÃO · CLÍNICAS', '#80cbc4', 5.4);
+    var rotBalcao = rotulo('EXPEDIÇÃO · CLÍNICAS', '#80cbc4', 5.4);
     rotBalcao.position.set(0, 3.6, 0);
     balcaoGrupo.add(rotBalcao);
     balcaoGrupo.position.set(POS.balcao.x, 0, POS.balcao.z);
@@ -1123,20 +1512,27 @@
   function construirSalaLimpa() {
     var g = new THREE.Group();
     var vidro = new THREE.MeshStandardMaterial({
-      color: 0xe1f5fe, transparent: true, opacity: 0.22, roughness: 0.15, metalness: 0.1, side: THREE.DoubleSide
+      color: 0xe1f5fe, transparent: true, opacity: 0.22, roughness: 0.15,
+      metalness: 0.1, side: THREE.DoubleSide, depthWrite: false
     });
+    var molduraSala = materialFade(0xf48fb1, 0xec407a, 0.5);
+    var tetoSala = materialFade(0xffffff, 0xfff3e0, 0.55);
+    registrarParteFade('salaLimpa', [
+      { material: vidro, base: 0.22 }, molduraSala, tetoSala
+    ]);
     function paredeVidro(x, z, w, d) {
       var m = new THREE.Mesh(geoCaixa(w, 3.8, d), vidro);
       m.position.set(x, 1.9, z);
       g.add(m);
-      g.add(caixa(w === 0.12 ? 0.2 : w, 0.22, d === 0.12 ? 0.2 : d, 0xf48fb1, x, 3.9, z, 0xec407a, 0.5));
+      g.add(caixaComMaterial(w === 0.12 ? 0.2 : w, 0.22, d === 0.12 ? 0.2 : d,
+        molduraSala, x, 3.9, z));
     }
     paredeVidro(0.8, -13.9, 0.12, 3.8); paredeVidro(0.8, -10.1, 0.12, 1.8);   /* oeste c/ passagem do token */
     paredeVidro(7.2, -13.9, 0.12, 3.8); paredeVidro(7.2, -10.1, 0.12, 1.8);   /* leste */
     paredeVidro(4, -15.8, 6.5, 0.12);                                          /* fundo */
     paredeVidro(3.2, -9.2, 4.8, 0.12); paredeVidro(7.0, -9.2, 0.5, 0.12);      /* frente c/ porta */
     g.add(caixa(6.6, 0.18, 6.9, 0xfce4ec, 4, 0.09, -12.5));
-    g.add(caixa(6.6, 0.22, 6.9, 0xffffff, 4, 4.05, -12.5, 0xfff3e0, 0.55));
+    g.add(caixaComMaterial(6.6, 0.22, 6.9, tetoSala, 4, 4.05, -12.5));
     var luz = new THREE.PointLight(0xfff0f6, 0.85, 15);
     luz.position.set(4, 3.6, -12.5);
     g.add(luz);
@@ -1153,7 +1549,7 @@
       color: 0xffffff, size: 0.09, transparent: true, opacity: 0.75, depthWrite: false
     }));
     g.add(fluxoAr);
-    var rot = rotulo('✨ SALA LIMPA', '#b3e5fc', 4.4);
+    var rot = rotulo('SALA LIMPA', '#b3e5fc', 4.4);
     rot.position.set(4, 5.1, -9.2);
     g.add(rot);
     g.userData = { fluxoAr: fluxoAr, luz: luz };
@@ -1176,14 +1572,14 @@
     g.add(tela);
     g.add(caixa(2.7, 1.6, 0.14, 0x263238, POS.testes.x, 2.9, LINHA_Z - 1.76));
     g.add(caixa(0.18, 1.4, 0.18, 0x37474f, POS.testes.x, 1.6, LINHA_Z - 1.76));
-    var rot = rotulo('📈 TESTES E CALIBRAÇÃO', '#80cbc4', 5.2);
+    var rot = rotulo('TESTES E CALIBRAÇÃO', '#80cbc4', 5.2);
     rot.position.set(POS.testes.x, 4.7, LINHA_Z - 0.8);
     g.add(rot);
     /* lixeira de refugo */
     lixeiraRefugo = new THREE.Group();
     lixeiraRefugo.add(cilindro(0.55, 0.45, 1.1, 0xe53935, 0, 0.55, 0, 0xc62828, 0.35));
     lixeiraRefugo.add(cilindro(0.6, 0.6, 0.14, 0x37474f, 0, 1.15, 0));
-    var rotRefugo = rotulo('🗑️ REFUGO', '#ff8a80', 2.6);
+    var rotRefugo = rotulo('REFUGO', '#ff8a80', 2.6);
     rotRefugo.position.set(0, 2.0, 0);
     lixeiraRefugo.add(rotRefugo);
     lixeiraRefugo.position.set(12.7, 0, -9.9);
@@ -1218,7 +1614,7 @@
       g.add(caixaPalete);
       caixasPalete.push(caixaPalete);
     }
-    var rot = rotulo('🎁 EMBALAGEM', '#f8bbd0', 4.6);
+    var rot = rotulo('EMBALAGEM', '#f8bbd0', 4.6);
     rot.position.set(15.5, 4.9, -14);
     g.add(rot);
     g.userData = { robo: robo };
@@ -1242,7 +1638,7 @@
       carga.add(cx);
     }
     g.add(carga);
-    var rot = rotulo('AGV 🤖', '#ce93d8', 2.8);
+    var rot = rotulo('AGV', '#ce93d8', 2.8);
     rot.position.set(0, 3.0, 0);
     g.add(rot);
     g.position.set(26.5, 0, 6.5);
@@ -1274,7 +1670,7 @@
       var led = esfera(0.09, 0x69f0ae, -0.6 + (l % 4) * 0.4, 1.35 - Math.floor(l / 4) * 0.45, 0.5, 0x00c853, 1.5);
       plc.add(led); leds.push(led);
     }
-    var rotPlc = rotulo('PLC 🧠', '#ce93d8', 3.2);
+    var rotPlc = rotulo('PLC', '#ce93d8', 3.2);
     rotPlc.position.set(0, 3.9, 0);
     plc.add(rotPlc);
     plc.position.set(22.6, 0, -16.6);
@@ -1293,7 +1689,7 @@
       g.add(caixa(0.24, 5.5, 0.24, 0x8e24aa, x, 2.75, LINHA_Z - 2.2));
       g.add(esfera(0.17, 0xf8bbd0, x, 5.15, LINHA_Z, 0xec407a, 1.7));
     }
-    var rot = rotulo('✨ LINHA COMPLETA', '#f8bbd0', 6);
+    var rot = rotulo('LINHA COMPLETA', '#f8bbd0', 6);
     rot.position.set(5, 6.8, LINHA_Z);
     g.add(rot);
     return registrar('linhaCompleta', g);
@@ -1308,7 +1704,7 @@
     var coracao = esfera(1.1, 0xec407a, 0, 8.3, 0.6, 0xd81b60, 1.2);
     coracao.scale.set(1, 0.9, 0.5);
     g.add(coracao);
-    var rot = rotulo('🌸 Fernanda Care', '#f8bbd0', 11);
+    var rot = rotulo('Fernanda Care', '#f8bbd0', 11);
     rot.position.set(0, 9.8, 0.8);
     g.add(rot);
     var rotSub = rotulo('bem-estar feminino', '#ce93d8', 5.5);
@@ -1383,7 +1779,7 @@
     placaSeguranca = new THREE.Group();
     placaSeguranca.add(cilindro(0.06, 0.06, 2.2, 0x37474f, 0, 1.1, 0));
     placaSeguranca.add(caixa(1.5, 1.1, 0.1, 0xffd54a, 0, 2.2, 0, 0xffb300, 0.45));
-    var rot = rotulo('⚠️ ZONA DE ROBÔS', '#ffd54a', 3.2);
+    var rot = rotulo('ZONA DE ROBÔS', '#ffd54a', 3.2);
     rot.position.set(0, 3.3, 0);
     placaSeguranca.add(rot);
     placaSeguranca.position.set(-4.6, 0, -6.2);
@@ -1421,7 +1817,7 @@
     baseManutGrupo.add(caixa(3.4, 0.25, 2.2, 0xff9800, 0, 2.42, 0, 0xf57c00, 0.5));
     baseManutGrupo.add(caixa(1.1, 1.6, 0.1, 0x37474f, -0.7, 0.95, 1.02));
     baseManutGrupo.add(caixa(1.2, 0.8, 0.1, 0x1a0b2e, 0.8, 1.5, 1.02, 0x00e5ff, 0.7));
-    var rot = rotulo('🛠️ MANUTENÇÃO', '#ffcc80', 3.6);
+    var rot = rotulo('MANUTENÇÃO', '#ffcc80', 3.6);
     rot.position.set(0, 3.4, 0.6);
     baseManutGrupo.add(rot);
     baseManutGrupo.position.set(POS.baseManutencao.x, 0, POS.baseManutencao.z);
@@ -1475,7 +1871,7 @@
     };
   }
   function construirCliente() {
-    var g = carro(0xffffff, true, '🏥 CLÍNICA');
+    var g = carro(0xffffff, true, 'CLÍNICA');
     g.visible = false;
     scene.add(g);
     carroCliente = { grupo: g, ativo: false, trecho: 0, espera: 0, caminho: [], saindo: false };
@@ -1489,7 +1885,7 @@
     giro.add(caixa(1.3, 0.16, 0.4, 0x263238, 0, -0.16, 0));
     giro.position.set(0, 2.85, 0.8);
     caminhaoUrgente.add(giro);
-    placaUrgente = rotulo('🚨 PEDIDO URGENTE', '#ff8a80', 5.2);
+    placaUrgente = rotulo('PEDIDO URGENTE', '#ff8a80', 5.2);
     placaUrgente.position.set(0, 4.3, 0);
     caminhaoUrgente.add(placaUrgente);
     var anel = anelChao(2.6, 0xff1744, 0.85);
@@ -1514,7 +1910,7 @@
       bau.add(esfera(0.14, CORES_PRODUTO[i % CORES_PRODUTO.length],
         -0.5 + i * 0.25, 1.32, 0, CORES_PRODUTO[i % CORES_PRODUTO.length], 1.1));
     }
-    var rotBau = rotulo('🎁 RECOMPENSA', '#ffe082', 3.6);
+    var rotBau = rotulo('RECOMPENSA', '#ffe082', 3.6);
     rotBau.position.set(0, 2.5, 0);
     bau.add(rotBau);
     bau.add(anelChao(1.5, 0xffd54a, 0.9));
@@ -1541,49 +1937,118 @@
     return new THREE.CanvasTexture(c);
   }
   function construirRavena() {
+    /* Ravena: American Bully "blue" (cinza-azulada) de peito branco —
+       corpo baixo e musculoso, cabeça grande, focinho curto e largo,
+       mandíbula marcada, orelhas caídas/curtas, patas grossas e curtas.
+       Pivôs (corpo/cabeça/rabo/orelhas/patas) são os da animação atual. */
+    var CINZA = 0x5f7386, CINZA_ESCURO = 0x455a6b, CINZA_CLARO = 0x7d8fa3;
+    var BRANCO = 0xf5f7fa;
     var g = new THREE.Group();
     var corpo = new THREE.Group();
-    var tronco = esfera(0.52, 0x3e2723, 0, 0.62, 0);
-    tronco.scale.set(0.85, 0.78, 1.35);
-    corpo.add(tronco);
-    corpo.add(esfera(0.3, 0xefebe9, 0, 0.5, 0.42)).children;
-    corpo.children[corpo.children.length - 1].scale.set(0.8, 0.7, 1);
+    function bola(r, cor, x, y, z, sx, sy, sz) {
+      var m = esfera(r, cor, x, y, z);
+      m.scale.set(sx || 1, sy || 1, sz || 1);
+      corpo.add(m);
+      return m;
+    }
+    /* tronco robusto e baixo + peito largo */
+    bola(0.55, CINZA, 0, 0.58, -0.05, 1.0, 0.82, 1.3);
+    bola(0.48, CINZA, 0, 0.58, 0.36, 1.08, 0.95, 0.9);
+    /* peito branco bem marcado + barriga branca */
+    bola(0.4, BRANCO, 0, 0.48, 0.6, 0.8, 0.98, 0.78);
+    bola(0.42, BRANCO, 0, 0.36, 0.02, 0.74, 0.62, 1.3);
+    /* ombros e coxas musculosos */
+    [-1, 1].forEach(function (lado) {
+      bola(0.3, CINZA, lado * 0.44, 0.56, 0.38, 0.78, 1.05, 1.1);
+      bola(0.35, CINZA, lado * 0.45, 0.58, -0.44, 0.82, 1.08, 1.18);
+    });
+    /* pescoço grosso */
+    var pescoco = cilindro(0.34, 0.44, 0.5, CINZA, 0, 0.84, 0.6);
+    pescoco.rotation.x = 0.65;
+    corpo.add(pescoco);
+    bola(0.26, BRANCO, 0, 0.72, 0.78, 0.8, 0.9, 0.7); /* garganta branca */
+    /* cabeça grande */
     var cabeca = new THREE.Group();
-    cabeca.position.set(0, 0.92, 0.72);
-    cabeca.add(esfera(0.34, 0x4e342e, 0, 0, 0));
-    var focinho = esfera(0.19, 0x8d6e63, 0, -0.08, 0.3);
-    focinho.scale.set(0.85, 0.7, 1.15);
-    cabeca.add(focinho);
-    cabeca.add(esfera(0.07, 0x14141f, 0, -0.02, 0.5));
-    [-0.13, 0.13].forEach(function (x) { cabeca.add(esfera(0.055, 0x14141f, x, 0.12, 0.29)); });
-    var orelhaE = esfera(0.2, 0x2b1a12, -0.32, 0.12, -0.05);
-    orelhaE.scale.set(0.45, 1.15, 0.75);
-    var orelhaD = esfera(0.2, 0x2b1a12, 0.32, 0.12, -0.05);
-    orelhaD.scale.set(0.45, 1.15, 0.75);
-    cabeca.add(orelhaE); cabeca.add(orelhaD);
+    cabeca.position.set(0, 1.04, 0.9);
+    function bolaCabeca(r, cor, x, y, z, sx, sy, sz) {
+      var m = esfera(r, cor, x, y, z);
+      m.scale.set(sx || 1, sy || 1, sz || 1);
+      cabeca.add(m);
+      return m;
+    }
+    bolaCabeca(0.42, CINZA, 0, 0, 0, 1.06, 0.94, 0.96);          /* crânio */
+    bolaCabeca(0.31, CINZA, 0, -0.17, 0.13, 1.18, 0.74, 0.92);   /* bochechas */
+    bolaCabeca(0.25, CINZA_CLARO, 0, -0.33, 0.3, 1.22, 0.55, 1.0); /* mandíbula */
+    /* focinho curto e largo, com faixa branca central */
+    cabeca.add(caixa(0.54, 0.36, 0.44, CINZA_CLARO, 0, -0.12, 0.42));
+    cabeca.add(caixa(0.2, 0.38, 0.46, BRANCO, 0, -0.1, 0.44));
+    var faixaTesta = caixa(0.18, 0.42, 0.12, BRANCO, 0, 0.2, 0.34);
+    faixaTesta.rotation.x = -0.35;
+    cabeca.add(faixaTesta);
+    cabeca.add(caixa(0.36, 0.19, 0.17, 0x263238, 0, -0.01, 0.67)); /* nariz largo */
+    [-0.09, 0.09].forEach(function (x) {
+      cabeca.add(esfera(0.045, 0x0d1117, x, -0.03, 0.75));          /* narinas */
+    });
+    cabeca.add(caixa(0.42, 0.05, 0.05, 0x263238, 0, -0.31, 0.63)); /* boca */
+    var lingua = esfera(0.11, 0xf48fb1, 0, -0.4, 0.56, 0xec407a, 0.35);
+    lingua.scale.set(0.85, 0.4, 1.25);
+    cabeca.add(lingua);
+    [-1, 1].forEach(function (lado) {
+      cabeca.add(esfera(0.068, 0x14141f, lado * 0.21, 0.15, 0.37)); /* olhos */
+      cabeca.add(esfera(0.022, 0xffffff, lado * 0.19, 0.19, 0.43)); /* brilho */
+      var sobrancelha = caixa(0.2, 0.06, 0.08, CINZA_ESCURO, lado * 0.22, 0.3, 0.34);
+      sobrancelha.rotation.z = -lado * 0.25;
+      cabeca.add(sobrancelha);
+    });
+    /* orelhas caídas e curtas (pivô no topo, balançam ao andar) */
+    function orelha(lado) {
+      var grupo = new THREE.Group();
+      grupo.position.set(lado * 0.38, 0.3, -0.04);
+      var externa = esfera(0.23, CINZA_ESCURO, lado * 0.09, -0.2, 0);
+      externa.scale.set(0.45, 1.05, 0.75);
+      grupo.add(externa);
+      var interna = esfera(0.15, 0xc9a7b8, lado * 0.17, -0.22, 0.03);
+      interna.scale.set(0.3, 0.85, 0.55);
+      grupo.add(interna);
+      cabeca.add(grupo);
+      return grupo;
+    }
+    var orelhaE = orelha(-1);
+    var orelhaD = orelha(1);
     corpo.add(cabeca);
-    var coleira = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.06, 8, 18), mat(0xec407a, 0xd81b60, 0.6));
-    coleira.position.set(0, 0.78, 0.58);
+    /* coleira rosa com medalha */
+    var coleira = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.07, 8, 20),
+      mat(0xec407a, 0xd81b60, 0.6));
+    coleira.position.set(0, 0.9, 0.68);
     coleira.rotation.x = 1.15;
     corpo.add(coleira);
+    corpo.add(esfera(0.09, 0xffd54a, 0, 0.6, 0.92, 0xffb300, 0.8));
+    /* rabo curto abanando, ponta branca */
     var rabo = new THREE.Group();
-    rabo.position.set(0, 0.82, -0.68);
-    var raboMesh = cilindro(0.05, 0.09, 0.62, 0x3e2723, 0, 0.26, -0.1);
-    raboMesh.rotation.x = 0.55;
+    rabo.position.set(0, 0.8, -0.74);
+    var raboMesh = cilindro(0.045, 0.09, 0.58, CINZA, 0, 0.2, -0.13);
+    raboMesh.rotation.x = 0.65;
     rabo.add(raboMesh);
+    rabo.add(esfera(0.075, BRANCO, 0, 0.4, -0.3));
     corpo.add(rabo);
+    /* patas grossas e curtas, pontas brancas */
     var patas = [];
-    [[-0.26, 0.42], [0.26, 0.42], [-0.26, -0.45], [0.26, -0.45]].forEach(function (p) {
-      var pata = new THREE.Group();
-      pata.position.set(p[0], 0.48, p[1]);
-      pata.add(cilindro(0.09, 0.08, 0.5, 0x4e342e, 0, -0.24, 0));
-      corpo.add(pata);
-      patas.push(pata);
-    });
+    [[-0.34, 0.42, 0.14], [0.34, 0.42, 0.14], [-0.37, -0.46, 0.17], [0.37, -0.46, 0.17]]
+      .forEach(function (p) {
+        var pata = new THREE.Group();
+        pata.position.set(p[0], 0.5, p[1]);
+        pata.add(cilindro(p[2], p[2] * 0.88, 0.44, CINZA, 0, -0.2, 0));
+        pata.add(caixa(0.27, 0.16, 0.38, BRANCO, 0, -0.42, 0.07)); /* pé branco */
+        [-0.07, 0.07].forEach(function (x) {
+          pata.add(caixa(0.035, 0.05, 0.12, CINZA_ESCURO, x, -0.4, 0.24)); /* dedos */
+        });
+        corpo.add(pata);
+        patas.push(pata);
+      });
     g.add(corpo);
-    g.add(sombraBlob(0.62));
-    var rot = rotulo('🐾 Ravena', '#f8bbd0', 2.2);
-    rot.position.set(0, 1.95, 0);
+    g.add(sombraBlob(0.72));
+    var rot = rotulo('Ravena', '#f8bbd0', 2.2);
+    rot.position.set(0, 2.05, 0);
     g.add(rot);
     g.position.set(0, 0, 7);
     scene.add(g);
@@ -1626,7 +2091,7 @@
   var auditor = null, relampagoMesh = null, flashRelampago = 0;
   var colisorGerador = aabb(-15.9, -15.5, 2.6, 1.8); colisorGerador.ativo = false;
   var colisorNobreak = aabb(-13, -6.9, 1.6, 1); colisorNobreak.ativo = false;
-  var CLIENTES_CONTRATO = ['🛍️ FARMÁCIA', '🏥 CLÍNICA', '🏥 REDE DE CLÍNICAS', '🏨 HOSPITAL', '🚚 DISTRIBUIDORA', '🌎 INTERNACIONAL'];
+  var CLIENTES_CONTRATO = ['FARMÁCIA', 'CLÍNICA', 'REDE DE CLÍNICAS', 'HOSPITAL', 'DISTRIBUIDORA', 'INTERNACIONAL'];
   function construirContratos() {
     pilhasExpedicao = [];
     for (var s = 0; s < 5; s++) {
@@ -1645,7 +2110,7 @@
     }
     bannerExpedicao = new THREE.Group();
     bannerExpedicao.add(caixa(7.5, 1.15, 0.16, 0xec407a, 0, 0, 0, 0xd81b60, 0.55));
-    var rotBanner = rotulo('🌸 Fernanda Care', '#ffffff', 6.4);
+    var rotBanner = rotulo('Fernanda Care', '#ffffff', 6.4);
     rotBanner.position.set(0, 0.05, 0.25);
     bannerExpedicao.add(rotBanner);
     bannerExpedicao.position.set(23, 4.6, 12.6);
@@ -1657,12 +2122,12 @@
     /* fila de vans da demanda viral */
     filaViral = new THREE.Group();
     for (var i = 0; i < 3; i++) {
-      var van = carro(i % 2 ? 0xf8bbd0 : 0xffffff, true, '🏥 CLÍNICA');
+      var van = carro(i % 2 ? 0xf8bbd0 : 0xffffff, true, 'CLÍNICA');
       van.position.set(8 + i * 7, 0, 20.85);
       van.rotation.y = -Math.PI / 2;
       filaViral.add(van);
     }
-    var rotFila = rotulo('🔥 DEMANDA VIRAL!', '#ffcc80', 5.5);
+    var rotFila = rotulo('DEMANDA VIRAL!', '#ffcc80', 5.5);
     rotFila.position.set(15, 4.6, 20.85);
     filaViral.add(rotFila);
     filaViral.visible = false;
@@ -1672,7 +2137,7 @@
     placaConcorrente.add(caixa(13, 5.5, 1.4, 0x546e7a, 0, 2.75, 0));
     placaConcorrente.add(caixa(13.4, 0.6, 1.7, 0x37474f, 0, 5.8, 0));
     for (var j = 0; j < 4; j++) placaConcorrente.add(caixa(2.2, 2.6, 0.14, 0x263238, -4.5 + j * 3, 2.2, -0.75, 0x90a4ae, 0.5));
-    var rotConc = rotulo('🏢 CONCORRENTE', '#b0bec5', 6.5);
+    var rotConc = rotulo('CONCORRENTE', '#b0bec5', 6.5);
     rotConc.position.set(0, 7.2, 0);
     placaConcorrente.add(rotConc);
     placaConcorrente.position.set(-13, 0, 24.5);
@@ -1690,7 +2155,7 @@
     doente.userData.bracoE.rotation.x = -0.4;
     doente.userData.bracoD.rotation.x = -2.2; /* mão no rosto */
     funcionarioDoente.add(doente);
-    var rotDoente = rotulo('🤒 DESCANSANDO', '#ffcc80', 3.2);
+    var rotDoente = rotulo('DESCANSANDO', '#ffcc80', 3.2);
     rotDoente.position.set(0, 3.3, 0);
     funcionarioDoente.add(rotDoente);
     funcionarioDoente.position.set(-2.8, 0, 3.2);
@@ -1701,7 +2166,7 @@
     placaCertificacao = new THREE.Group();
     placaCertificacao.add(caixa(0.95, 1.15, 0.95, 0x4a148c, 0, 0.58, 0, 0x7b1fa2, 0.4));
     placaCertificacao.add(caixa(1.5, 1.05, 0.14, 0xffd54a, 0, 1.85, 0, 0xffb300, 0.95));
-    var rotCert = rotulo('🏅 ISO · QUALIDADE', '#ffe082', 3.8);
+    var rotCert = rotulo('ISO · QUALIDADE', '#ffe082', 3.8);
     rotCert.position.set(0, 3.1, 0);
     placaCertificacao.add(rotCert);
     placaCertificacao.position.set(5.4, 0, POS.entrada.z);
@@ -1714,7 +2179,7 @@
     geradorGrupo.add(cilindro(0.13, 0.13, 1.1, 0x546e7a, 0.9, 2.1, -0.5));
     var luzGerador = esfera(0.13, 0x69f0ae, -0.9, 1.75, 0.6, 0x00c853, 1.4);
     geradorGrupo.add(luzGerador);
-    var rotGerador = rotulo('⚡ GERADOR', '#ffcc80', 3.2);
+    var rotGerador = rotulo('GERADOR', '#ffcc80', 3.2);
     rotGerador.position.set(0, 3.2, 0);
     geradorGrupo.add(rotGerador);
     geradorGrupo.position.set(-15.9, 0, -15.5);
@@ -1729,7 +2194,7 @@
       nobreakGrupo.add(led); ledsNobreak.push(led);
     }
     nobreakGrupo.add(caixa(1.2, 0.5, 0.1, 0x1a0b2e, 0, 0.65, 0.48, 0x00e5ff, 0.9));
-    var rotNobreak = rotulo('🔋 NOBREAK', '#80cbc4', 2.9);
+    var rotNobreak = rotulo('NOBREAK', '#80cbc4', 2.9);
     rotNobreak.position.set(0, 3.2, 0);
     nobreakGrupo.add(rotNobreak);
     nobreakGrupo.position.set(-13, 0, -6.9);
@@ -1766,7 +2231,7 @@
     quadroEletrico.add(caixa(1.5, 2.1, 0.5, 0x546e7a, 0, 1.35, 0));
     quadroEletrico.add(caixa(1.2, 1.6, 0.1, 0x37474f, 0, 1.4, 0.28));
     for (var q = 0; q < 4; q++) quadroEletrico.add(caixa(0.18, 0.3, 0.1, q % 2 ? 0x69f0ae : 0xffd54a, -0.42 + q * 0.28, 1.55, 0.36, 0x00c853, 0.6));
-    var rotQuadro = rotulo('⚡ QUADRO ELÉTRICO', '#ffcc80', 3.6);
+    var rotQuadro = rotulo('QUADRO ELÉTRICO', '#ffcc80', 3.6);
     rotQuadro.position.set(0, 3.2, 0.4);
     quadroEletrico.add(rotQuadro);
     quadroEletrico.position.set(-12.8, 0, -5.75);
@@ -1778,7 +2243,7 @@
     var registro = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.07, 8, 18), mat(0xe53935, 0xc62828, 0.6));
     registro.position.set(0, 1.5, 0.45);
     canoVazamento.add(registro);
-    var rotCano = rotulo('💧 REGISTRO', '#90caf9', 3);
+    var rotCano = rotulo('REGISTRO', '#90caf9', 3);
     rotCano.position.set(0, 4.1, 0.4);
     canoVazamento.add(rotCano);
     canoVazamento.position.set(12, 0, -5.75);
@@ -1795,7 +2260,7 @@
     extintor.add(cilindro(0.24, 0.26, 0.95, 0xe53935, 0, 0.48, 0, 0xc62828, 0.55));
     extintor.add(cilindro(0.06, 0.06, 0.35, 0x212121, 0.12, 1.1, 0));
     extintor.add(caixa(0.5, 0.7, 0.08, 0xffffff, 0, 1.85, -0.2, 0xe53935, 0.5));
-    var rotExt = rotulo('🧯 EXTINTOR', '#ff8a80', 2.8);
+    var rotExt = rotulo('EXTINTOR', '#ff8a80', 2.8);
     rotExt.position.set(0, 2.8, 0);
     extintor.add(rotExt);
     extintor.add(anelChao(0.85, 0xe53935, 0.9));
@@ -1816,7 +2281,7 @@
     var anelFogo = anelChao(2.7, 0xff6d00, 0.9);
     anelFogo.position.set(-1.2, 0.05, 1.6);
     fogoGrupo.add(anelFogo);
-    var rotFogo = rotulo('🔥 INCÊNDIO!', '#ffab91', 4);
+    var rotFogo = rotulo('INCÊNDIO!', '#ffab91', 4);
     rotFogo.position.set(0, 4.2, 0);
     fogoGrupo.add(rotFogo);
     fogoGrupo.position.set(21.5, 0, -15.8);
@@ -1827,7 +2292,7 @@
     var corpoAuditor = pessoa({ camisa: 0x37474f, capacete: 0xffffff, colete: 0xffd54a });
     corpoAuditor.add(caixa(0.55, 0.75, 0.08, 0x8d5a2b, 0.62, 1.45, 0.42));
     corpoAuditor.add(caixa(0.46, 0.62, 0.04, 0xffffff, 0.62, 1.45, 0.48));
-    var rotAuditor = rotulo('🔍 AUDITORIA', '#ffe082', 3.2);
+    var rotAuditor = rotulo('AUDITORIA', '#ffe082', 3.2);
     rotAuditor.position.set(0, 3.4, 0);
     corpoAuditor.add(rotAuditor);
     corpoAuditor.position.set(0, 0, 2.5);
@@ -1867,7 +2332,8 @@
     },
     injetora: function () { return [aabb(-8.5, LINHA_Z, 3.6, 4.2)]; },
     esteira: function () {
-      return [aabb(19.5, -5.2, 1.9, 3.8), aabb(19.5, -1.75, 1.9, 3.4), aabb(19.5, 1.8, 1.9, 3.6),
+      return [aabb(19.5, -9.6, 1.9, 3.8), aabb(19.5, -5.9, 1.9, 3.8),
+        aabb(19.5, -2.2, 1.9, 3.8), aabb(19.5, 1.5, 1.9, 3.8),
         aabb(POS.balcao.x, POS.balcao.z, 4.7, 1.9)];
     },
     alimentador: function () {
@@ -2092,26 +2558,55 @@
       scene.add(npc);
       npcs.push({ grupo: npc, caminho: [], trecho: 0, espera: Math.random() * 3, andando: false });
     }
-    for (var m = 0; m < 4; m++) {
+    /* pool de manutentores: até 18 (6 por especialidade); quem aparece,
+       com qual capacete/colete/ferramenta, vem de estado.manutentores
+       via aplicarVisualManutentor() no sincronizar */
+    for (var m = 0; m < MAX_MANUTENTORES; m++) {
       var manutentor = pessoa({
-        camisa: 0x37474f, capacete: 0xffd54a, colete: m % 2 ? 0xff9800 : 0xffeb3b, chave: true
+        camisa: 0x37474f, capacete: 0xffd54a, colete: 0xffeb3b, chave: true
       });
-      manutentor.position.set(POS.baseManutencao.x - 1.2 + m * 0.85, 0, POS.baseManutencao.z + 2.1);
-      var tablet = caixa(0.5, 0.68, 0.07, 0x263238, -0.62, 1.5, 0.4, 0x00e5ff, 0.7);
+      var casa = posicaoBaseManutentor(m);
+      manutentor.position.set(casa.x, 0, casa.z);
+      /* tablet/notebook do programador (tela ciano acesa) */
+      var tablet = new THREE.Group();
+      tablet.add(caixa(0.56, 0.72, 0.07, 0x263238, 0, 0, 0));
+      tablet.add(caixa(0.46, 0.6, 0.03, 0x1a0b2e, 0, 0, 0.05, 0x00e5ff, 1.1));
+      tablet.add(caixa(0.56, 0.06, 0.42, 0x37474f, 0, -0.38, 0.2)); /* teclado */
+      tablet.position.set(-0.62, 1.5, 0.42);
+      tablet.rotation.x = -0.35;
       tablet.visible = false;
       manutentor.add(tablet);
+      /* maleta do eletricista (azul, faixa amarela) */
       var maleta = new THREE.Group();
-      maleta.add(caixa(0.72, 0.5, 0.34, 0xe53935, 0, 0, 0, 0xc62828, 0.35));
+      maleta.add(caixa(0.72, 0.5, 0.34, 0x1565c0, 0, 0, 0, 0x0d47a1, 0.35));
+      maleta.add(caixa(0.74, 0.14, 0.36, 0xffd54a, 0, 0.05, 0, 0xffb300, 0.55));
       maleta.add(caixa(0.4, 0.1, 0.12, 0x37474f, 0, 0.32, 0));
       maleta.position.set(-0.68, 0.72, 0.15);
       maleta.visible = false;
       manutentor.add(maleta);
+      /* faixa dourada no capacete p/ grau alto (>=3) */
+      var faixaDourada = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.06, 8, 20),
+        mat(0xffc93c, 0xff9500, 0.85));
+      faixaDourada.rotation.x = Math.PI / 2;
+      faixaDourada.position.y = 2.52;
+      faixaDourada.visible = false;
+      manutentor.add(faixaDourada);
+      /* ícone flutuante da especialidade sobre a cabeça */
+      var iconeEsp = new THREE.Sprite(new THREE.SpriteMaterial({
+        transparent: true, depthWrite: false
+      }));
+      iconeEsp.scale.set(0.85, 0.85, 1);
+      iconeEsp.position.set(0, 3.95, 0);
+      iconeEsp.visible = false;
+      manutentor.add(iconeEsp);
       manutentor.visible = false;
       scene.add(manutentor);
       manutentores.push({
         grupo: manutentor, caminho: [], trecho: 0, estado: 'base',
         alvo: null, espera: 0, andando: false, indice: m, grau: 0,
-        tablet: tablet, maleta: maleta, rotuloGrau: null, rotuloGrauTexto: ''
+        especialidade: null, assinaturaVisual: '', casa: casa,
+        tablet: tablet, maleta: maleta, faixaDourada: faixaDourada,
+        iconeEsp: iconeEsp, rotuloGrau: null, rotuloGrauTexto: ''
       });
     }
   }
@@ -2124,7 +2619,7 @@
     { id: 'roboMontagem', nome: 'Robô de montagem', etapa: 2, x: 4, z: -14.4, anelX: 4, anelZ: -8.2, topo: 3.4 },
     { id: 'testesQualidade', nome: 'Testes e calibração', etapa: 3, x: 10.5, z: -14.6, anelX: 10.5, anelZ: -8.7, topo: 3.6 },
     { id: 'roboEmbalagem', nome: 'Robô de embalagem', etapa: 4, x: 15.5, z: -14.6, anelX: 15.5, anelZ: -9.3, topo: 3.4 },
-    { id: 'esteira', nome: 'Esteira', etapa: -1, x: 19.5, z: -1.75, anelX: 16.9, anelZ: -1.75, topo: 2.1 },
+    { id: 'esteira', nome: 'Esteira', etapa: -1, x: 19.5, z: -4, anelX: 16.9, anelZ: -4, topo: 2.1 },
     { id: 'agv', nome: 'AGV', etapa: -1, x: 26.5, z: 6.5, anelX: 26.5, anelZ: 6.5, topo: 2.2 }
   ];
   function roboDaMaquina(id) {
@@ -2149,13 +2644,23 @@
       feixe.position.x = 1.0;
       giro.add(feixe);
       grupo.add(giro);
-      var placa = rotulo('⚠️ QUEBROU', '#ff8a80', 3.4);
+      var placa = rotulo('QUEBROU!', '#ff8a80', 3.4);
       placa.position.set(0, 2.2, 0);
       grupo.add(placa);
-      var placaGrande = rotulo('⚠️⚠️ QUEBRA GRANDE', '#ff5252', 4.4);
+      var placaGrande = rotulo('QUEBRA GRANDE!', '#ff5252', 4.4);
       placaGrande.position.set(0, 2.2, 0);
       placaGrande.visible = false;
       grupo.add(placaGrande);
+      /* placa do tipo da OS (elétrica/mecânica/software), uma por especialidade, pré-criada */
+      var placasTipo = {};
+      Object.keys(ESPECIALIDADES).forEach(function (tipo) {
+        var placaTipo = rotulo(ESPECIALIDADES[tipo].rotuloOS,
+          ESPECIALIDADES[tipo].corCss, 3.1);
+        placaTipo.position.set(0, 3.05, 0);
+        placaTipo.visible = false;
+        grupo.add(placaTipo);
+        placasTipo[tipo] = placaTipo;
+      });
       grupo.position.set(def.x, def.topo, def.z);
       grupo.visible = false;
       scene.add(grupo);
@@ -2167,7 +2672,9 @@
         def: def, id: def.id, nome: def.nome, etapa: def.etapa,
         quebrada: false, grande: false, lento: false, progresso: 0,
         proximaQuebra: Infinity, grupo: grupo, giro: giro, placa: placa,
-        placaGrande: placaGrande, anel: anel,
+        placaGrande: placaGrande, placasTipo: placasTipo, anel: anel,
+        luzGiro: luzVermelha, feixeGiro: feixe,
+        osNumero: null, osTipo: null,
         barra: barraProgresso(def.anelX, 3.1, def.anelZ, 0x69f0ae),
         timerFumaca: 0, manutentor: null
       };
@@ -2182,6 +2689,34 @@
   function maquinaQuebradaEtapa(etapa) {
     return maquinas.some(function (m) { return m.quebrada && m.etapa === etapa; });
   }
+  /* giroflex + anel + placa na cor/ícone do tipo da OS da máquina
+     (amarelo elétrica, laranja mecânica, roxo software); sem OS
+     sincronizada ainda, volta ao vermelho/amarelo genérico */
+  function aplicarIndicadorOS(m) {
+    var os = m.quebrada ? osDaMaquina(estado.ordensServico, m.id) : null;
+    var tipo = os ? normalizarEspecialidade(os.tipo) : null;
+    m.osNumero = os ? os.numero : null;
+    m.osTipo = tipo;
+    var cor = tipo ? ESPECIALIDADES[tipo].cor : 0xff1744;
+    if (m.luzGiro) m.luzGiro.material = mat(cor, cor, 2.2);
+    if (m.feixeGiro) m.feixeGiro.material.color.setHex(cor);
+    if (m.anel) m.anel.material.color.setHex(tipo ? cor : 0xffd54a);
+    if (m.placasTipo) {
+      Object.keys(m.placasTipo).forEach(function (t) {
+        m.placasTipo[t].visible = !!m.quebrada && t === tipo;
+      });
+    }
+  }
+  /* solta o alvo e manda o NPC de volta à vaga dele na base */
+  function mandarParaBase(ent) {
+    if (ent.alvo && ent.alvo.manutentor === ent) ent.alvo.manutentor = null;
+    ent.alvo = null;
+    ent.estado = 'voltando';
+    ent.andando = false;
+    ent.caminho = caminhoEntre(ent.grupo.position.x, ent.grupo.position.z,
+      ent.casa.x, ent.casa.z);
+    ent.trecho = 0;
+  }
   function quebrarMaquina(m) {
     m.quebrada = true;
     m.progresso = 0;
@@ -2191,6 +2726,9 @@
     m.placa.visible = !m.grande;
     m.placaGrande.visible = m.grande;
     m.anel.visible = true;
+    /* a OS ainda não veio do app: indicador genérico até o sincronizar
+       trazer estado.ordensServico (ninguém é despachado antes disso) */
+    aplicarIndicadorOS(m);
     var robo = roboDaMaquina(m.id);
     if (robo) robo.rotation.z = 0.16; /* parado torto */
     explodir(m.def.x, m.def.topo, m.def.z, m.grande ? 46 : 26, 3, 0xff9100);
@@ -2200,19 +2738,23 @@
   }
   function consertarMaquina(m, porManutentor) {
     if (!m.quebrada) return;
+    var ent = m.manutentor;
+    var manutentorIndice = porManutentor && ent ? ent.indice : null;
     m.quebrada = false;
     m.grande = false;
     m.progresso = 0;
     m.grupo.visible = false;
     m.anel.visible = false;
     m.barra.esconder();
+    aplicarIndicadorOS(m); /* limpa osTipo/osNumero e a placa do tipo */
     var robo = roboDaMaquina(m.id);
     if (robo) robo.rotation.z = 0;
     explodir(m.def.x, m.def.topo, m.def.z, 40, 3.2, 0x69f0ae);
     soltarCoracoes(m.def.x, m.def.topo + 0.5, m.def.z, 3);
-    if (m.manutentor) { m.manutentor.alvo = null; m.manutentor.estado = 'voltando'; m.manutentor = null; }
+    if (ent) mandarParaBase(ent);
+    m.manutentor = null;
     agendarQuebra(m);
-    chamarHook('maquinaConsertada', m.id, !!porManutentor);
+    chamarHook('maquinaConsertada', m.id, !!porManutentor, manutentorIndice);
   }
 
   /* ================= eventos aleatórios: estado ================= */
@@ -2249,7 +2791,7 @@
     placaPD.add(caixa(6.9, 0.4, 3.8, 0x7e57c2, 0, 3.6, 0, 0x5e35b1, 0.5));
     for (var i = 0; i < 3; i++) placaPD.add(caixa(1.6, 1.7, 0.12, 0x1a0b2e, -2 + i * 2, 1.9, 1.76, 0x00e5ff, 0.8));
     placaPD.add(cilindro(0.35, 0.45, 1.1, 0xf48fb1, 2.4, 0.55, 2.1, 0xec407a, 0.5));
-    var rotPD = rotulo('🔬 P&D · LABORATÓRIO', '#b39ddb', 5.6);
+    var rotPD = rotulo('P&D · LABORATÓRIO', '#b39ddb', 5.6);
     rotPD.position.set(0, 4.8, 0.8);
     placaPD.add(rotPD);
     placaPD.position.set(-23.5, 0, -18.6);
@@ -2259,7 +2801,7 @@
     outdoorMarketing.add(caixa(0.3, 4.6, 0.3, 0x546e7a, -2.6, 2.3, 0));
     outdoorMarketing.add(caixa(0.3, 4.6, 0.3, 0x546e7a, 2.6, 2.3, 0));
     outdoorMarketing.add(caixa(8.6, 3.1, 0.24, 0xfce4ec, 0, 6.1, 0, 0xf48fb1, 0.65));
-    var rotOut = rotulo('🌸 Fernanda Care · bem-estar feminino', '#f8bbd0', 8.2);
+    var rotOut = rotulo('Fernanda Care · bem-estar feminino', '#f8bbd0', 8.2);
     rotOut.position.set(0, 6.1, 0.4);
     outdoorMarketing.add(rotOut);
     outdoorMarketing.position.set(13, 0, 17.7);
@@ -2269,7 +2811,7 @@
     bancoRua.add(caixa(12, 5.2, 1.6, 0xd7ccc8, 0, 2.6, 0));
     bancoRua.add(caixa(12.5, 0.55, 2, 0x2e7d32, 0, 5.45, 0, 0x43a047, 0.5));
     for (var j = 0; j < 4; j++) bancoRua.add(caixa(2, 2.7, 0.14, 0x263238, -4.2 + j * 2.8, 2.1, -0.85, 0x69f0ae, 0.55));
-    var rotBanco = rotulo('🏦 BANCO', '#a5d6a7', 5.5);
+    var rotBanco = rotulo('BANCO', '#a5d6a7', 5.5);
     rotBanco.position.set(0, 6.9, 0);
     bancoRua.add(rotBanco);
     bancoRua.position.set(15, 0, 24.8);
@@ -2278,7 +2820,7 @@
     segundaPlanta.add(caixa(26, 7.5, 3, 0xfce4ec, 0, 3.75, 0));
     segundaPlanta.add(caixa(26.6, 0.7, 3.5, 0xec407a, 0, 7.8, 0, 0xd81b60, 0.6));
     for (var k = 0; k < 7; k++) segundaPlanta.add(caixa(2.6, 4.2, 0.16, 0x311b5e, -10.5 + k * 3.5, 3.2, 1.58, 0x7e57c2, 0.7));
-    var rotSegunda = rotulo('🌸 Fernanda Care · Planta 2', '#f8bbd0', 9);
+    var rotSegunda = rotulo('Fernanda Care · Planta 2', '#f8bbd0', 9);
     rotSegunda.position.set(0, 9.8, 1);
     segundaPlanta.add(rotSegunda);
     segundaPlanta.position.set(43, 0, -13);
@@ -2375,28 +2917,59 @@
     scene.add(g);
     componentesChao.push({ grupo: g, comp: comp, x: x, z: z, fase: Math.random() * 6.28 });
   }
+  /* Pilha nas costas (produtos) e na frente (componentes) reflete a
+     quantidade REAL: 0 = nada (nem mochila), 1 item por unidade até o
+     teto visual e escala proporcional acima dele. Também grava em
+     estado.carregando/chapas p/ um sincronizar parcial não ressuscitar
+     pilha velha, e reconstrói se sobrou resíduo de filhos. */
   function atualizarPilhas(qtdPecas, qtdComponentes) {
-    if (pilhaCarregada && qtdPecas !== carregandoVisual) {
-      carregandoVisual = qtdPecas;
-      while (pilhaCarregada.children.length) pilhaCarregada.remove(pilhaCarregada.children[0]);
-      var mostrar = Math.min(qtdPecas, 10);
-      for (var i = 0; i < mostrar; i++) {
-        var cx = caixinhaProduto(0.72);
-        cx.position.set((i % 2 ? 0.08 : -0.08), i * 0.58, 0);
-        cx.rotation.y = i % 2 ? 0.16 : -0.12;
-        pilhaCarregada.add(cx);
-      }
+    function quantidadeValida(qtd) {
+      return typeof qtd === 'number' && isFinite(qtd)
+        ? Math.max(0, Math.floor(qtd)) : null;
     }
-    if (pilhaComponentes && qtdComponentes !== chapasVisual) {
-      chapasVisual = qtdComponentes;
-      while (pilhaComponentes.children.length) pilhaComponentes.remove(pilhaComponentes.children[0]);
-      var mostrarComp = Math.min(qtdComponentes, 7);
-      for (var j = 0; j < mostrarComp; j++) {
-        var comp = componenteMesh(0.8);
-        comp.position.y = j * 0.34;
-        comp.rotation.y = j * 0.4;
-        pilhaComponentes.add(comp);
+    var pecas = quantidadeValida(qtdPecas);
+    var componentes = quantidadeValida(qtdComponentes);
+    if (pecas !== null) estado.carregando = pecas;
+    if (componentes !== null) estado.chapas = componentes;
+    if (pilhaCarregada && pecas !== null) {
+      var mostrar = Math.min(pecas, 10);
+      if (pecas !== carregandoVisual || pilhaCarregada.children.length !== mostrar) {
+        carregandoVisual = pecas;
+        while (pilhaCarregada.children.length) pilhaCarregada.remove(pilhaCarregada.children[0]);
+        for (var i = 0; i < mostrar; i++) {
+          var cx = caixinhaProduto(0.72);
+          cx.position.set((i % 2 ? 0.08 : -0.08), i * 0.58, 0);
+          cx.rotation.y = i % 2 ? 0.16 : -0.12;
+          pilhaCarregada.add(cx);
+        }
       }
+      pilhaCarregada.visible = pecas > 0;
+      pilhaCarregada.scale.setScalar(pecas > 10
+        ? Math.min(1.6, 1 + (pecas - 10) * 0.025) : 1);
+    }
+    if (pilhaComponentes && componentes !== null) {
+      var mostrarComp = Math.min(componentes, 7);
+      if (componentes !== chapasVisual ||
+          pilhaComponentes.children.length !== mostrarComp) {
+        chapasVisual = componentes;
+        while (pilhaComponentes.children.length) pilhaComponentes.remove(pilhaComponentes.children[0]);
+        for (var j = 0; j < mostrarComp; j++) {
+          var comp = componenteMesh(0.8);
+          comp.position.y = j * 0.34;
+          comp.rotation.y = j * 0.4;
+          pilhaComponentes.add(comp);
+        }
+      }
+      pilhaComponentes.visible = componentes > 0;
+      pilhaComponentes.scale.setScalar(componentes > 7
+        ? Math.min(1.6, 1 + (componentes - 7) * 0.03) : 1);
+    }
+    /* mochila só aparece carregando algo, e cresce com a carga total */
+    if (jogador && jogador.userData.mochilaMesh) {
+      var total = Math.max(0, carregandoVisual) + Math.max(0, chapasVisual);
+      jogador.userData.mochilaMesh.visible = total > 0;
+      jogador.userData.mochilaMesh.scale.setScalar(
+        0.8 + 0.45 * Math.min(1, total / 12));
     }
   }
   function atualizarTokens(dt) {
@@ -2505,7 +3078,7 @@
     ctx.stroke();
     ctx.fillStyle = '#f8bbd0';
     ctx.font = 'bold 17px system-ui, sans-serif';
-    ctx.fillText('biofeedback ✓', 12, 24);
+    ctx.fillText('biofeedback', 12, 24);
     testes.telaTextura.needsUpdate = true;
   }
 
@@ -2562,7 +3135,10 @@
       poste.userData.cone.material.opacity = semEnergia()
         ? (emergencia ? 0.13 : 0) : noite * 0.15;
     });
-    if (janelasMat) janelasMat.emissiveIntensity = semEnergia() ? (emergencia ? 0.8 : 0.05) : 0.3 + noite * 1.6;
+    var brilhoJanelas = semEnergia() ? (emergencia ? 0.8 : 0.05) : 0.3 + noite * 1.6;
+    if (janelasMatsGalpao.length) {
+      janelasMatsGalpao.forEach(function (m) { m.emissiveIntensity = brilhoJanelas; });
+    } else if (janelasMat) janelasMat.emissiveIntensity = brilhoJanelas;
     luzesGalpao.forEach(function (luz) {
       luz.intensity = semEnergia() ? (emergencia ? 0.75 : 0.04) : 0.3 + noite * 1.25;
       luz.color.setHex(emergencia ? 0xffcc80 : 0xffe3f0);
@@ -2659,84 +3235,198 @@
     }
   }
   var GRAUS_MANUTENTOR = [
-    { nome: 'Aprendiz', capacete: 0xffffff, colete: 0xfff176 },
-    { nome: 'Técnico', capacete: 0xffd54a, colete: 0xffeb3b },
-    { nome: 'Sênior', capacete: 0xff9800, colete: 0xff9800 },
-    { nome: 'Especialista em Automação', capacete: 0x42a5f5, colete: 0x42a5f5 },
-    { nome: 'Engenheiro de Manutenção', capacete: 0xffd54a, colete: 0xffc93c }
+    { nome: 'Aprendiz' }, { nome: 'Técnico' }, { nome: 'Sênior' },
+    { nome: 'Especialista' }, { nome: 'Engenheiro' }
   ];
-  function aplicarGrau(ent, grau) {
-    grau = Math.max(0, Math.min(4, grau | 0));
-    ent.grau = grau;
-    var def = GRAUS_MANUTENTOR[grau];
+  /* textura do ícone flutuante da especialidade: símbolo DESENHADO
+     no canvas (raio / chave / monitor), sem emoji */
+  var cacheIconesEspecialidade = {};
+  function materialIconeEspecialidade(tipo) {
+    if (cacheIconesEspecialidade[tipo]) return cacheIconesEspecialidade[tipo];
+    var def = ESPECIALIDADES[tipo];
+    var c = document.createElement('canvas'); c.width = 160; c.height = 160;
+    var ctx = c.getContext('2d');
+    ctx.fillStyle = 'rgba(10,4,28,0.78)';
+    ctx.beginPath(); ctx.arc(80, 80, 68, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = def.corCss; ctx.lineWidth = 9; ctx.stroke();
+    ctx.fillStyle = def.corCss;
+    ctx.strokeStyle = def.corCss;
+    if (def.simbolo === 'raio') {
+      ctx.beginPath();
+      ctx.moveTo(92, 26); ctx.lineTo(50, 90); ctx.lineTo(75, 90);
+      ctx.lineTo(63, 134); ctx.lineTo(113, 66); ctx.lineTo(86, 66);
+      ctx.closePath(); ctx.fill();
+    } else if (def.simbolo === 'chave') {
+      ctx.save();
+      ctx.translate(80, 82); ctx.rotate(-0.7);
+      ctx.fillRect(-11, -6, 22, 62);                    /* cabo */
+      ctx.beginPath(); ctx.arc(0, -30, 31, 0, Math.PI * 2); ctx.fill(); /* boca */
+      ctx.fillStyle = 'rgba(10,4,28,1)';
+      ctx.beginPath(); ctx.arc(15, -46, 20, 0, Math.PI * 2); ctx.fill(); /* abertura */
+      ctx.beginPath(); ctx.arc(0, -30, 13, 0, Math.PI * 2); ctx.fill(); /* centro */
+      ctx.restore();
+    } else { /* monitor com </> */
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(34, 40, 92, 66, 10); else ctx.rect(34, 40, 92, 66);
+      ctx.stroke();
+      ctx.font = '900 36px -apple-system, system-ui, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('</>', 80, 75);
+      ctx.fillRect(72, 108, 16, 14);
+      ctx.fillRect(52, 124, 56, 8);
+    }
+    cacheIconesEspecialidade[tipo] = new THREE.SpriteMaterial({
+      map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false
+    });
+    return cacheIconesEspecialidade[tipo];
+  }
+  /* visual do NPC pela especialidade + grau; só é chamado quando a
+     assinatura (especialidade|grau) dele muda no sincronizar */
+  function aplicarVisualManutentor(ent, especialidade, grau) {
+    ent.especialidade = especialidade;
+    ent.grau = grauValido(grau);
+    ent.assinaturaVisual = (especialidade || '?') + '|' + ent.grau;
+    var def = ESPECIALIDADES[especialidade] || {
+      nome: 'Manutentor', simbolo: null, capacete: 0xffffff, colete: 0xfff176,
+      camisa: 0x37474f, corCss: '#ffcc80', ferramenta: null
+    };
     var u = ent.grupo.userData;
-    u.capaceteMesh.material = mat(def.capacete, def.capacete, grau === 4 ? 0.75 : 0.2);
-    u.abaCapacete.material = mat(def.capacete, def.capacete, grau === 4 ? 0.75 : 0.2);
+    var brilho = ent.grau >= 4 ? 0.6 : 0.22;
+    u.capaceteMesh.material = mat(def.capacete, def.capacete, brilho);
+    u.abaCapacete.material = mat(def.capacete, def.capacete, brilho);
     if (u.coleteMesh) u.coleteMesh.material = mat(def.colete, def.colete, 0.35);
-    ent.tablet.visible = grau >= 4;
-    ent.maleta.visible = grau >= 3;
-    ent.maleta.scale.setScalar(grau >= 3 ? 1.25 : 1);
-    if (ent.rotuloGrauTexto !== def.nome) {
-      ent.rotuloGrauTexto = def.nome;
+    u.camisaMeshes.forEach(function (mesh) { mesh.material = mat(def.camisa); });
+    /* ferramenta da especialidade: maleta (elétrica), chave (mecânica), tablet (software) */
+    ent.maleta.visible = def.ferramenta === 'maleta';
+    ent.tablet.visible = def.ferramenta === 'tablet';
+    if (u.chave) u.chave.visible = def.ferramenta === 'chave';
+    ent.faixaDourada.visible = ent.grau >= 3;
+    ent.faixaDourada.scale.setScalar(ent.grau >= 4 ? 1.15 : 1);
+    if (especialidade) {
+      ent.iconeEsp.material = materialIconeEspecialidade(especialidade);
+      ent.iconeEsp.visible = true;
+    } else {
+      ent.iconeEsp.visible = false;
+    }
+    var texto = def.nome + ' · ' + GRAUS_MANUTENTOR[ent.grau].nome;
+    if (ent.rotuloGrauTexto !== texto) {
+      ent.rotuloGrauTexto = texto;
       if (ent.rotuloGrau) ent.grupo.remove(ent.rotuloGrau);
-      ent.rotuloGrau = rotulo('🛠️ ' + def.nome, grau >= 4 ? '#ffe082' : '#ffcc80', 3);
-      ent.rotuloGrau.position.set(0, 3.35, 0);
+      ent.rotuloGrau = rotulo(texto, ent.grau >= 4 ? '#ffe082' : def.corCss, 2.7);
+      ent.rotuloGrau.position.set(0, 3.3, 0);
       ent.grupo.add(ent.rotuloGrau);
     }
   }
-  function tempoReparoManutentor(ent, m) {
-    var base = 9 / (0.55 + 0.42 * ent.grau + 0.18 * nivel('manutentor'));
-    if (m.grande) base *= ent.grau >= 3 ? 1.15 : (ent.grau >= 2 ? 1.6 : 2.6);
-    if (m.lento) base *= 1.7;
-    return Math.max(1.8, base);
-  }
-  function atualizarManutentores(dt) {
-    /* atribui manutentor livre a máquina quebrada */
-    maquinasQuebradas().forEach(function (m) {
-      if (m.manutentor) return;
-      var livre = manutentores.filter(function (ent) {
-        return ent.grupo.visible && ent.estado === 'base' && !ent.alvo;
-      })[0];
-      if (livre) {
-        livre.alvo = m;
-        m.manutentor = livre;
-        livre.estado = 'indo';
-        livre.caminho = caminhoEntre(livre.grupo.position.x, livre.grupo.position.z, m.def.anelX, m.def.anelZ);
-        livre.trecho = 0;
+  /* sincronizar() da equipe/OS: só mexe na cena quando a assinatura de
+     estado.manutentores + estado.ordensServico muda de fato */
+  var assinaturaManutencaoAtual = null;
+  function atualizarEquipeManutencao() {
+    var lista = Array.isArray(estado.manutentores) ? estado.manutentores : [];
+    var assinatura = assinaturaManutencao(lista, estado.ordensServico);
+    if (assinatura === assinaturaManutencaoAtual) return;
+    assinaturaManutencaoAtual = assinatura;
+    var qtd = 0;
+    manutentores.forEach(function (ent, idx) {
+      var dados = lista[idx];
+      if (!dados || typeof dados !== 'object') {
+        /* saiu da equipe (ou além do pool): libera a máquina e some */
+        if (ent.alvo && ent.alvo.manutentor === ent) ent.alvo.manutentor = null;
+        ent.alvo = null; ent.estado = 'base'; ent.caminho = []; ent.trecho = 0;
+        ent.andando = false; ent.especialidade = null; ent.assinaturaVisual = '';
+        ent.grupo.visible = false;
+        ent.grupo.position.set(ent.casa.x, 0, ent.casa.z);
+        return;
+      }
+      qtd++;
+      var especialidade = normalizarEspecialidade(dados.especialidade);
+      var grau = grauValido(dados.grau);
+      var eraVisivel = ent.grupo.visible;
+      if (ent.assinaturaVisual !== (especialidade || '?') + '|' + grau) {
+        aplicarVisualManutentor(ent, especialidade, grau);
+      } else {
+        ent.especialidade = especialidade;
+        ent.grau = grau;
+      }
+      ent.grupo.visible = true;
+      if (!eraVisivel) { /* contratado: aparece na vaga dele na base */
+        ent.alvo = null; ent.estado = 'base'; ent.caminho = []; ent.trecho = 0;
+        ent.andando = false;
+        ent.grupo.position.set(ent.casa.x, 0, ent.casa.z);
+      } else if (ent.alvo) {
+        /* equipe/OS mudou no meio do caminho: só continua se ainda for o
+           especialista do tipo da OS e, havendo responsável, for ele */
+        var os = osDaMaquina(estado.ordensServico, ent.alvo.id);
+        var responsavel = os ? indiceValido(os.responsavelIndice) : null;
+        if (!ent.alvo.quebrada || !os ||
+            normalizarEspecialidade(os.tipo) !== ent.especialidade ||
+            (responsavel !== null && responsavel !== idx)) {
+          mandarParaBase(ent);
+        }
       }
     });
+    if (baseManutGrupo) baseManutGrupo.visible = qtd > 0;
+    colisorBaseManut.ativo = qtd > 0;
+    maquinas.forEach(function (m) { if (m.quebrada) aplicarIndicadorOS(m); });
+  }
+  /* despacha NPCs pras OS abertas seguindo escolherAtribuicoesOS():
+     sem OS da máquina ou sem especialista livre, ninguém parte */
+  function atribuirOSPendentes() {
+    var atribuicoes = escolherAtribuicoesOS({
+      maquinas: maquinasQuebradas().map(function (m) {
+        return { id: m.id, grande: m.grande, ocupada: !!m.manutentor };
+      }),
+      manutentores: manutentores.map(function (ent) {
+        return {
+          especialidade: ent.especialidade, grau: ent.grau,
+          livre: ent.grupo.visible && ent.estado === 'base' && !ent.alvo
+        };
+      }),
+      ordensServico: estado.ordensServico
+    });
+    atribuicoes.forEach(function (atribuicao) {
+      var m = null;
+      maquinas.forEach(function (maquina) {
+        if (maquina.id === atribuicao.maquinaId) m = maquina;
+      });
+      var ent = manutentores[atribuicao.manutentorIndice];
+      if (!m || !ent || !m.quebrada || m.manutentor || ent.alvo) return;
+      ent.alvo = m;
+      m.manutentor = ent;
+      ent.estado = 'indo';
+      ent.andando = false;
+      ent.caminho = caminhoEntre(ent.grupo.position.x, ent.grupo.position.z,
+        m.def.anelX, m.def.anelZ);
+      ent.trecho = 0;
+      aplicarIndicadorOS(m);
+      chamarHook('osAtribuida', atribuicao.numero, atribuicao.manutentorIndice);
+    });
+  }
+  function atualizarManutentores(dt) {
+    atribuirOSPendentes();
     manutentores.forEach(function (ent) {
-      if (!ent.grupo.visible) return;
+      if (!ent.grupo.visible) {
+        if (ent.alvo) { /* saiu da equipe no meio do caminho */
+          if (ent.alvo.manutentor === ent) ent.alvo.manutentor = null;
+          ent.alvo = null; ent.estado = 'base'; ent.caminho = []; ent.trecho = 0;
+        }
+        return;
+      }
       var trabalhando = false;
       if (ent.estado === 'indo') {
-        if (!ent.alvo || !ent.alvo.quebrada) {
-          ent.alvo = null; ent.estado = 'voltando';
-          ent.caminho = caminhoEntre(ent.grupo.position.x, ent.grupo.position.z,
-            POS.baseManutencao.x - 1.2 + ent.indice * 0.85, POS.baseManutencao.z + 2.1);
-          ent.trecho = 0;
-        } else if (andarCaminho(ent, 3.5, dt)) {
-          ent.estado = 'consertando';
-        }
+        if (!ent.alvo || !ent.alvo.quebrada) mandarParaBase(ent);
+        else if (andarCaminho(ent, 3.5, dt)) ent.estado = 'consertando';
       } else if (ent.estado === 'consertando') {
-        trabalhando = true;
-        ent.andando = false;
         var m = ent.alvo;
         if (!m || !m.quebrada) {
-          ent.alvo = null; ent.estado = 'voltando';
-          ent.caminho = caminhoEntre(ent.grupo.position.x, ent.grupo.position.z,
-            POS.baseManutencao.x - 1.2 + ent.indice * 0.85, POS.baseManutencao.z + 2.1);
-          ent.trecho = 0;
+          mandarParaBase(ent);
         } else {
+          trabalhando = true;
+          ent.andando = false;
           ent.grupo.rotation.y = Math.atan2(m.def.x - ent.grupo.position.x, m.def.z - ent.grupo.position.z);
           m.progresso += dt / tempoReparoManutentor(ent, m);
           if (Math.random() < dt * 7) explodir(m.def.x, 1.6, m.def.z, 4, 1.7, 0xffea00);
-          if (m.progresso >= 1) {
-            consertarMaquina(m, true);
-            ent.alvo = null; ent.estado = 'voltando';
-            ent.caminho = caminhoEntre(ent.grupo.position.x, ent.grupo.position.z,
-              POS.baseManutencao.x - 1.2 + ent.indice * 0.85, POS.baseManutencao.z + 2.1);
-            ent.trecho = 0;
-          }
+          if (m.progresso >= 1) consertarMaquina(m, true); /* já manda p/ base */
         }
       } else if (ent.estado === 'voltando') {
         if (andarCaminho(ent, 3.2, dt)) ent.estado = 'base';
@@ -3066,15 +3756,24 @@
     if (jogador.userData.extintorMao) jogador.userData.extintorMao.visible = temExtintor;
     pilhaCarregada.rotation.y = Math.sin(tempo * 2.4) * 0.12;
 
-    /* câmera segue respeitando o zoom */
+    /* câmera segue respeitando o zoom e o formato da tela (retrato:
+       FOV maior + câmera mais longe, interpolando após a rotação) */
     zoom += (zoomAlvo - zoom) * Math.min(1, dt * 6);
-    var alturaCam = 19 / zoom, distCam = 16.5 / zoom;
+    fatorDistanciaCamera += (fatorDistanciaAlvoCamera - fatorDistanciaCamera) *
+      Math.min(1, dt * 6);
+    if (Math.abs(camera.fov - fovAlvoCamera) > 0.01) {
+      camera.fov += (fovAlvoCamera - camera.fov) * Math.min(1, dt * 6);
+      camera.updateProjectionMatrix();
+    }
+    var alturaCam = 19 * fatorDistanciaCamera / zoom;
+    var distCam = 16.5 * fatorDistanciaCamera / zoom;
     var alvoCamX = Math.max(-25, Math.min(25, jogador.position.x));
     var alvoCamZ = Math.max(-15, Math.min(14.5, jogador.position.z));
     camera.position.x += (alvoCamX - camera.position.x) * Math.min(1, dt * 3.4);
     camera.position.y += (alturaCam - camera.position.y) * Math.min(1, dt * 5);
     camera.position.z += (alvoCamZ + distCam - camera.position.z) * Math.min(1, dt * 3.4);
     camera.lookAt(jogador.position.x, 0.8, jogador.position.z - 1.1);
+    atualizarFadeParedes(dt);
 
     /* componentes na doca: pegar andando por cima */
     timerComponente -= dt;
@@ -3111,6 +3810,8 @@
       if (espaco > 0) {
         var entregues = chamarHook('entregarChapas', espaco);
         if (typeof entregues === 'number' && entregues > 0) {
+          var chapasAntes = chapasVisual >= 0 ? chapasVisual : (estado.chapas || 0);
+          atualizarPilhas(carregandoVisual, Math.max(0, chapasAntes - entregues));
           if (naInjetora) {
             alimentarLinha(entregues);
             explodir(POS.injetora.x, 2, -9.5, 20, 2.6, 0xf48fb1);
@@ -3255,7 +3956,7 @@
         cx.visible = idx < Math.min(2 + nivel('esteira'), 7);
         cx.userData.t = (cx.userData.t + dt * (0.05 + 0.011 * nivel('esteira'))) % 1;
         cx.position.set(19.5, 0.88 + Math.abs(Math.sin(tempo * 9 + idx)) * 0.03,
-          -7 + cx.userData.t * 10.5);
+          -11.5 + cx.userData.t * 15);
       });
       esteira.belt.userData.roletes.forEach(function (rolete) { rolete.rotation.y += dt * 7; });
       timerEsteira -= dt;
@@ -3448,7 +4149,7 @@
       hologramaProxima.position.set(holo.x, holo.h / 2, holo.z);
       fundacaoProxima.scale.set(holo.w, 1, holo.d);
       fundacaoProxima.position.set(holo.x, 0.11, holo.z);
-      var textoProxima = '🔨 PRÓXIMA OBRA · ' + (NOMES[proximaId] || proximaId);
+      var textoProxima = 'PRÓXIMA OBRA · ' + (NOMES[proximaId] || proximaId);
       if (rotuloProximaNome !== textoProxima) {
         rotuloProximaNome = textoProxima;
         if (rotuloProxima) scene.remove(rotuloProxima);
@@ -3468,21 +4169,9 @@
       (construido('roboMontagem') ? 1 : 0) + (construido('roboEmbalagem') ? 1 : 0) +
       (construido('expansao') ? 1 : 0);
     npcs.forEach(function (npc, idx) { npc.grupo.visible = idx < Math.min(qtdNpcs, 5); });
-    /* manutentores por grau (ou niveis.manutentor como aprendizes) */
-    var listaManutentores = Array.isArray(estado.manutentores) ? estado.manutentores : null;
-    var qtdManutentores = listaManutentores
-      ? Math.min(listaManutentores.length, 4)
-      : Math.min(nivel('manutentor'), 4);
-    manutentores.forEach(function (ent, idx) {
-      ent.grupo.visible = idx < qtdManutentores;
-      if (ent.grupo.visible) {
-        var grau = listaManutentores && listaManutentores[idx]
-          ? (listaManutentores[idx].grau || 0) : 0;
-        aplicarGrau(ent, grau);
-      }
-    });
-    if (baseManutGrupo) baseManutGrupo.visible = qtdManutentores > 0;
-    colisorBaseManut.ativo = qtdManutentores > 0;
+    /* manutentores por especialidade/grau + OS abertas (assinatura:
+       sem mudança em manutentores/ordensServico, nada é refeito) */
+    atualizarEquipeManutencao();
     /* painéis solares */
     var qtdSolar = nivel('painelSolar') > 0 ? Math.min(12, 2 + nivel('painelSolar') * 2) : 0;
     paineisSolares.forEach(function (painel, idx) {
@@ -3535,14 +4224,14 @@
     if (trofeuPrestigio) {
       trofeuPrestigio.visible = prestigio > 0;
       if (prestigio > 0) {
-        rotuloDinamico(trofeuPrestigio, 'placa', '🏆 Nova planta x' + prestigio, '#ffe082', 3.8, 0, 3.1, 0);
+        rotuloDinamico(trofeuPrestigio, 'placa', 'Nova planta x' + prestigio, '#ffe082', 3.8, 0, 3.1, 0);
       }
     }
     if (placaNivel) {
       var temNivelEmpresa = estado.nivelEmpresa !== undefined && estado.nivelEmpresa !== null;
       placaNivel.visible = temNivelEmpresa;
       if (temNivelEmpresa) {
-        rotuloDinamico(placaNivel, 'placa', '🏢 Empresa Nv. ' + estado.nivelEmpresa, '#ffe082', 3.8, 0, 3.2, 0);
+        rotuloDinamico(placaNivel, 'placa', 'Empresa Nv. ' + estado.nivelEmpresa, '#ffe082', 3.8, 0, 3.2, 0);
       }
     }
     if (placaCertificacao) {
@@ -3578,6 +4267,7 @@
     if (entrada.niveis || entrada.construcoes || entrada.proxima !== undefined ||
         entrada.carregando !== undefined || entrada.prestigio !== undefined ||
         entrada.contratoNivel !== undefined || entrada.manutentores !== undefined ||
+        entrada.ordensServico !== undefined ||
         entrada.nivelEmpresa !== undefined || entrada.produtoNivel !== undefined) {
       Object.keys(entrada).forEach(function (chave) { estado[chave] = entrada[chave]; });
     } else {
@@ -3649,6 +4339,20 @@
   var raiz = typeof window !== 'undefined' ? window : globalThis;
   raiz.Cena3D = {
     _colisao: { colideCirculo: colideCirculo, resolverMovimento: resolverMovimento },
+    _manutencao: {
+      MAX_MANUTENTORES: MAX_MANUTENTORES, ESPECIALIDADES: ESPECIALIDADES,
+      normalizarEspecialidade: normalizarEspecialidade, osDaMaquina: osDaMaquina,
+      escolherAtribuicoesOS: escolherAtribuicoesOS,
+      assinaturaManutencao: assinaturaManutencao,
+      tempoReparoManutentor: tempoReparoManutentor,
+      posicaoBaseManutentor: posicaoBaseManutentor
+    },
+    _tela: {
+      enquadramentoCamera: enquadramentoCamera, limitarZoom: limitarZoom,
+      zoomAposDelta: zoomAposDelta, zoomAposPinca: zoomAposPinca,
+      zoomAposRoda: zoomAposRoda, segmentoCruzaCaixa: segmentoCruzaCaixa,
+      alvosFadeParedes: alvosFadeParedes
+    },
     iniciar: function (container, hooksApp) {
       hooks = hooksApp || {};
       if (typeof window === 'undefined' || !window.THREE || !container) return false;
@@ -3657,17 +4361,29 @@
       } catch (e) {
         return false;
       }
+      var enquadramentoInicial = enquadramentoCamera(
+        container.clientWidth, container.clientHeight);
+      fovAlvoCamera = enquadramentoInicial.fov;
+      fatorDistanciaCamera = enquadramentoInicial.fatorDistancia;
+      fatorDistanciaAlvoCamera = enquadramentoInicial.fatorDistancia;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
-      renderer.setSize(container.clientWidth, container.clientHeight);
+      /* updateStyle=false + estilo em px exatos abaixo: o CSS
+         canvas{width:100%;height:100%} não estica o buffer ao girar */
+      renderer.setSize(enquadramentoInicial.largura, enquadramentoInicial.altura, false);
       renderer.domElement.style.touchAction = 'none';
+      renderer.domElement.style.display = 'block';
+      renderer.domElement.style.width = enquadramentoInicial.largura + 'px';
+      renderer.domElement.style.height = enquadramentoInicial.altura + 'px';
+      if (container.style) container.style.overflow = 'hidden';
       container.appendChild(renderer.domElement);
 
       scene = new THREE.Scene();
       scene.background = new THREE.Color(0xbfd9ea);
       scene.fog = new THREE.Fog(0xbfd9ea, 58, 125);
-      camera = new THREE.PerspectiveCamera(50,
-        container.clientWidth / Math.max(1, container.clientHeight), 0.1, 240);
-      camera.position.set(POS.jogador.x, 19, POS.jogador.z + 16.5);
+      camera = new THREE.PerspectiveCamera(enquadramentoInicial.fov,
+        enquadramentoInicial.aspecto, 0.1, 240);
+      camera.position.set(POS.jogador.x, 19 * fatorDistanciaCamera,
+        POS.jogador.z + 16.5 * fatorDistanciaCamera);
 
       luzAmbiente = new THREE.AmbientLight(0xfff0f6, 0.85);
       scene.add(luzAmbiente);
@@ -3691,11 +4407,11 @@
       construirAlimentador();
       alimentador = grupos.alimentador.userData;
       roboSolda = postoRobo('roboSoldaPlaca', POS.soldaPlaca, 0x8e24aa, 'solda',
-        '🤖 SOLDA DE PLACA', '#ce93d8', true);
+        'SOLDA DE PLACA', '#ce93d8', true);
       construirSalaLimpa();
       salaLimpa = grupos.salaLimpa.userData;
       roboMontagem = postoRobo('roboMontagem', POS.montagem, 0xec407a, 'montagem',
-        '🤖 MONTAGEM PRECISA', '#f8bbd0', true);
+        'MONTAGEM PRECISA', '#f8bbd0', true);
       construirTestes();
       testes = grupos.testesQualidade.userData;
       roboTestes = testes.robo;
@@ -3750,13 +4466,68 @@
         if (eventos[tipo]) aplicarEventoVisual(tipo, true);
       });
 
+      /* ---- resize / rotação (retrato <-> paisagem) ----
+         No iOS o evento chega antes de o container atualizar as
+         dimensões; por isso recalcula já, no próximo frame e em
+         timeouts curtos, sempre lendo clientWidth/Height reais do
+         container. Sem mudança de dimensão/pixelRatio, é no-op. */
+      var ultimaLargura = 0, ultimaAltura = 0, ultimoPixelRatio = 0;
+      function dimensoesContainer() {
+        var w = container.clientWidth, h = container.clientHeight;
+        if (!(w > 0) || !(h > 0)) {
+          var vv = window.visualViewport;
+          w = (vv && vv.width) || window.innerWidth || w;
+          h = (vv && vv.height) || window.innerHeight || h;
+        }
+        return enquadramentoCamera(w, h);
+      }
       function redimensionar() {
-        var w = container.clientWidth, h = Math.max(1, container.clientHeight);
-        renderer.setSize(w, h);
-        camera.aspect = w / h;
+        if (!renderer || !camera) return;
+        var enq = dimensoesContainer();
+        var pixelRatio = Math.min(window.devicePixelRatio || 1, 1.75);
+        if (enq.largura === ultimaLargura && enq.altura === ultimaAltura &&
+            pixelRatio === ultimoPixelRatio) return;
+        ultimaLargura = enq.largura;
+        ultimaAltura = enq.altura;
+        ultimoPixelRatio = pixelRatio;
+        renderer.setPixelRatio(pixelRatio);
+        /* buffer = dimensões reais x pixelRatio; estilo em px exatos
+           (updateStyle=false) p/ o canvas não distorcer nem vazar */
+        renderer.setSize(enq.largura, enq.altura, false);
+        renderer.domElement.style.width = enq.largura + 'px';
+        renderer.domElement.style.height = enq.altura + 'px';
+        camera.aspect = enq.aspecto;
+        fovAlvoCamera = enq.fov;
+        fatorDistanciaAlvoCamera = enq.fatorDistancia;
         camera.updateProjectionMatrix();
       }
-      window.addEventListener('resize', redimensionar);
+      var rafRedimensionar = 0;
+      var timersRedimensionar = [];
+      function agendarRedimensionar() {
+        redimensionar();
+        if (window.requestAnimationFrame && !rafRedimensionar) {
+          rafRedimensionar = window.requestAnimationFrame(function () {
+            rafRedimensionar = 0;
+            redimensionar();
+          });
+        }
+        timersRedimensionar.forEach(function (id) { clearTimeout(id); });
+        timersRedimensionar = [80, 300, 700].map(function (ms) {
+          return setTimeout(redimensionar, ms);
+        });
+      }
+      window.addEventListener('resize', agendarRedimensionar);
+      window.addEventListener('orientationchange', agendarRedimensionar);
+      if (window.screen && window.screen.orientation &&
+          window.screen.orientation.addEventListener) {
+        window.screen.orientation.addEventListener('change', agendarRedimensionar);
+      }
+      if (window.visualViewport && window.visualViewport.addEventListener) {
+        window.visualViewport.addEventListener('resize', agendarRedimensionar);
+      }
+      if (typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(agendarRedimensionar).observe(container);
+      }
       redimensionar();
 
       /* zoom: pinça (2 ponteiros no canvas) + roda do mouse.
@@ -3779,7 +4550,7 @@
           var pts = Object.values(ponteiros);
           var novaDist = distancia(pts[0].x, pts[0].y, pts[1].x, pts[1].y);
           if (distPinca > 0 && novaDist > 0) {
-            zoomAlvo = Math.max(0.5, Math.min(2.4, zoomAlvo * novaDist / distPinca));
+            zoomAlvo = zoomAposPinca(zoomAlvo, distPinca, novaDist);
           }
           distPinca = novaDist;
         }
@@ -3792,7 +4563,7 @@
       canvas.addEventListener('pointercancel', soltarPonteiro);
       canvas.addEventListener('wheel', function (ev) {
         ev.preventDefault();
-        zoomAlvo = Math.max(0.5, Math.min(2.4, zoomAlvo * Math.exp(-ev.deltaY * 0.0012)));
+        zoomAlvo = zoomAposRoda(zoomAlvo, ev.deltaY);
       }, { passive: false });
 
       clock = new THREE.Clock();
@@ -3852,14 +4623,13 @@
         alvo.lento = true; /* conserto normal, mais devagar */
       }
     },
+    /* botões do app: "+" -> ajustarZoom(-1) aproxima, "-" -> (+1) afasta */
     ajustarZoom: function (delta) {
-      if (typeof delta !== 'number' || !delta) return;
-      var fator = Math.abs(delta) > 0.9 ? 1 + Math.sign(delta) * 0.2 : 1 + delta;
-      zoomAlvo = Math.max(0.5, Math.min(2.4, zoomAlvo * fator));
+      zoomAlvo = zoomAposDelta(zoomAlvo, delta);
     },
     definirZoom: function (fator) {
-      if (typeof fator !== 'number' || !fator) return;
-      zoomAlvo = Math.max(0.5, Math.min(2.4, fator));
+      if (typeof fator !== 'number' || !(fator > 0)) return;
+      zoomAlvo = limitarZoom(fator);
     }
   };
   if (typeof module !== 'undefined' && module.exports) {

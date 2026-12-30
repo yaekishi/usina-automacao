@@ -1,4 +1,4 @@
-const CACHE = 'usina-automacao-v5';
+const CACHE = 'usina-automacao-v6';
 self.addEventListener('install', e => {
   self.skipWaiting();
   e.waitUntil(caches.open(CACHE).then(c =>
