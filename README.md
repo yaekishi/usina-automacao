@@ -1,4 +1,29 @@
-# Fernanda Care — Usina de Automação 3D (v11)
+# Fernanda Care — Usina de Automação 3D (v12)
+
+**v12 — REBUILD FASE 1+2 (fundação + visual), sem push nesta rodada.**
+FASE 1: novo módulo `core.js` carregado antes de `cena3d.js`/`app.js`
+(save versionado com migração e backup, tela de loading real por etapa
+do bootstrap, erro visível com Recarregar/Continuar — nunca tela preta
+nem loading eterno, monitor de FPS com qualidade adaptativa e prompt
+de interação contextual). FASE 2: camada de detalhe industrial densa
+na cena (marcações de piso, zonas de segurança, eletrocalhas com cabos,
+tubulações com válvulas, racks porta-paletes, paletes, painéis
+elétricos/HMI com LEDs, exaustores/ventilação, placas de sinalização,
+torres de sinal andon, barreiras, cones/barris, quadro de gestão e
+identidade própria por máquina: silo de silicone, cortina de solda,
+portal de ar da sala limpa, seladora, túnel scanner, estação de carga
+do AGV, pórticos de visão), pisos saturados e luz sem tone mapping
+cinematográfico (o ACES lavava o cartoon pra pastel). Gameplay,
+economia e todos os sistemas intactos; identidades preservadas
+(Sidney jogável, Fernanda CEO, Ravena no escritório).
+
+**Qualidade gráfica (Config > Desempenho)**: automática (padrão)
+adapta pelo FPS — reduz pixelRatio, depois o mapa de sombra e por fim
+desliga sombras se o aparelho engasgar, e sobe de volta com histerese
+quando sobra fôlego; alta força o teto; economia força o nível leve.
+O FPS e o nível atual aparecem em Config. **Interação contextual**:
+perto da pilha, bancada, injetora, venda, máquina quebrada ou porta do
+escritório, um prompt diz o que acontece ali.
 
 **v11: ART OVERHAUL cartoon 3D vibrante** (inspiração de qualidade: Brawl Stars, sem cópia) — cores fortes harmoniosas, personagens chibi expressivos, fábrica-miniatura, robôs-personagem com olhos que piscam, pisos coloridos por zona, luz cartoon quente, UI chunky com borda tinta azul-marinho e sombra dura, botões coloridos por seção. Saiu o visual pálido/lavado/bege da v10. Gameplay/economia/save intactos; save `usina-automacao-v11` migra v10/v9/v8/v6/v5.
 
@@ -16,15 +41,17 @@ neon). Jogabilidade e sistemas intactos.
 decisões e missões de história vêm dela); o **Sidney é o personagem
 controlável, gerente de manutenção e operações** administrando a fábrica.
 
-**Save v11** (`localStorage`, chave `usina-automacao-v11`). Migra da v10,
-automaticamente da chave v9 (`usina-automacao-v9`), da v8
-(`usina-automacao-v8`), da v6
-(`usina-automacao-v6`, usada pela v6 e pela v7) e da v5
-(`usina-automacao-v5`) **sem perder progresso** (saves antigos ficam
-intactos): grana, construções e melhorias ficam; campos novos da v8
-(equipamentos do Sidney, RPG, história, colecionáveis, acessibilidade,
-equipamentos/nomes da equipe) entram com default seguro. Reset volta ao
-terreno vazio (mantém som/ambiente/acessibilidade).
+**Save v12** (`localStorage`, chave `usina-automacao-v12`, via
+`core.js`). Migra automaticamente da v11 (`usina-automacao-v11`), da
+v10, da v9, da v8, da v6 (usada pela v6 e pela v7) e da v5 **sem
+perder progresso** (saves antigos ficam intactos). Backup rotativo em
+`usina-automacao-v12-backup`: guarda a gravação anterior (e o save
+pré-migração na primeira abertura da v12); se a chave v12 corromper, o
+jogo abre pelo backup, e Config > Restaurar backup do save volta a
+gravação anterior (o atual vira o novo backup, então dá pra desfazer).
+Campos novos entram com default seguro (`qualidadeGrafica: 'auto'`).
+Reset volta ao terreno vazio (mantém som/ambiente/acessibilidade/
+qualidade gráfica).
 
 ## Fase 0 — terreno vazio
 Só bancada manual, pilha de componentes do fornecedor (silicone médico +
@@ -238,10 +265,15 @@ ficar parado).
     dormindo... bônus menor". Equivale a `hooks.ravenaBonus(dormindo)`.
 
 ## Arquivos
-`index.html`, `style.css` (rosa/roxo + neon), `app.js` (economia, loja,
-HUD, missões/recompensas, contratos, P&D, marketing, banco, eventos,
-puzzles, menus/painéis, ícones SVG, save v9 com migração da v8/v6/v5), `cena3d.js` (mundo 3D), `manifest.webmanifest`,
-`sw.js` (network-first, cache `usina-automacao-v9`).
+`index.html` (loading/erro/interação + CSS crítico inline), `style.css`
+(cartoon vibrante), `core.js` (fundação v12: save/migração/backup,
+loading, erro visível, performance adaptativa, interação contextual,
+input puro, barramento), `app.js` (economia, loja, HUD,
+missões/recompensas, contratos, P&D, marketing, banco, eventos,
+puzzles, menus/painéis, ícones SVG), `cena3d.js` (mundo 3D + camada de
+detalhe industrial v12), `manifest.webmanifest`, `sw.js` (network-first,
+cache `usina-automacao-v12`, assets `?v=12`). Ordem de carga:
+Three.js (CDN) → `core.js` → `cena3d.js` → `app.js`.
 Publicar igual aos outros apps: repo público no GitHub + Pages. Falta o
 `image.png` (ícone) subir pelo Sidney, pois o conector não sobe binário.
 Se o Three.js (CDN unpkg three@0.149.0) ou o WebGL falhar, aparece uma

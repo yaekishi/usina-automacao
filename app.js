@@ -1,4 +1,4 @@
-/* Fernanda Care — Usina de Automação 3D v11: economia, loja, HUD e save.
+/* Fernanda Care — Usina de Automação 3D v12: economia, loja, HUD e save.
    Você começa num TERRENO VAZIO com uma bancada manual, montando acessórios
    de fisioterapia pélvica (biofeedback / eletroestimulação) para clínicas.
    Cada compra CONSTRÓI uma etapa da planta, nesta ordem:
@@ -9,8 +9,12 @@
    automação) com Ordens de Serviço (OS): cada quebra abre uma OS classificada
    e só o especialista da área atende; sem especialista, a OS fica aguardando
    (o jogador conserta na mão ou no puzzle da quebra grande).
-   Save v11 (usina-automacao-v11); migra da chave v10, da v9, da v8, da v6
-   (usada pela v6/v7) e da v5 sem perder progresso. v11: ART OVERHAUL
+   Save v12 (usina-automacao-v12, via core.js com backup rotativo);
+   migra da chave v11, da v10, da v9, da v8, da v6 (usada pela v6/v7)
+   e da v5 sem perder progresso. v12 FASE 1+2: core modular (save/
+   loading/erro visível/performance adaptativa/interação contextual)
+   + camada de detalhe industrial densa na cena, sem mudar economia.
+   v11: ART OVERHAUL
    cartoon 3D vibrante (qualidade tipo Brawl Stars, inspiração): cores
    fortes, personagens chibi expressivos, fábrica-miniatura, robôs-
    personagem, UI chunky com borda tinta e sombra dura — sem mudar
@@ -66,7 +70,8 @@ function pulsarSeMudou(el, chave) {
   el.dataset.chaveTransicao = chave;
   if (antes !== undefined && antes !== chave && !el.hidden) pulsar(el);
 }
-const SAVE_KEY = 'usina-automacao-v11';
+const SAVE_KEY = 'usina-automacao-v12';
+const SAVE_KEY_V11 = 'usina-automacao-v11'; /* só leitura, pra migrar */
 const SAVE_KEY_V10 = 'usina-automacao-v10'; /* só leitura, pra migrar */
 const SAVE_KEY_V9 = 'usina-automacao-v9'; /* só leitura, pra migrar */
 const SAVE_KEY_V8 = 'usina-automacao-v8'; /* só leitura, pra migrar */
@@ -685,7 +690,8 @@ function estadoNovo() {
     colecionaveis: {}, /* escritório: troféus/colecionáveis achados */
     acessibilidade: { fonte: 0, reduzirAnimacoes: false, daltonismo: false },
     boss: null, proximoBoss: 0, bossesVencidos: 0, /* chefes de evento */
-    som: true, ambiente: false, tutorial: 0, ultimo: Date.now()
+    som: true, ambiente: false, tutorial: 0, ultimo: Date.now(),
+    saveVersao: 12, qualidadeGrafica: 'auto' /* auto|alta|economia (v12) */
   };
 }
 function nivel(id) { return E.niveis[id] || 0; }
@@ -856,9 +862,10 @@ function tempoTxt(seg) {
   return h ? h + 'h ' + m + 'min' : m + 'min';
 }
 
-/* ---------- save v10 (migra da v9, da v8, da v6 da v6/v7 e da v5) ---------- */
+/* ---------- save v12 (core.js: migração v11..v5 + backup rotativo) ---------- */
 function salvar() {
   E.ultimo = Date.now();
+  if (window.FernandaCore && FernandaCore.gravarSave(null, E)) return;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(E)); } catch (e) { /* segue o jogo */ }
 }
 /* Migração v5 -> v6 (também conserta save v6 com campos legados):
@@ -922,29 +929,30 @@ function sanitizarV8() {
       Date.now() > (E.boss.terminaEm || 0))) E.boss = null;
   E.bossesVencidos = Math.max(0, Math.floor(E.bossesVencidos || 0));
   if (typeof E.ambiente !== 'boolean') E.ambiente = false;
+  if (!['auto', 'alta', 'economia'].includes(E.qualidadeGrafica)) E.qualidadeGrafica = 'auto';
+  E.saveVersao = 12;
   garantirManutentores(); /* nome/equipamentos/raridades de cada funcionário */
 }
 function carregar() {
   try {
-    let cru = localStorage.getItem(SAVE_KEY);
-    let veioDoV5 = false, veioDeAntigo = false;
-    if (!cru) { /* sem save v11: tenta v10, v9, depois v8, depois a v6 (v6/v7) */
-      cru = localStorage.getItem(SAVE_KEY_V10);
-      if (!cru) cru = localStorage.getItem(SAVE_KEY_V9);
-      veioDeAntigo = !!cru;
-    }
-    if (!cru) {
-      cru = localStorage.getItem(SAVE_KEY_V8);
-      veioDeAntigo = !!cru;
-    }
-    if (!cru) {
-      cru = localStorage.getItem(SAVE_KEY_V6);
-      veioDeAntigo = !!cru;
-    }
-    if (!cru) {
-      cru = localStorage.getItem(SAVE_KEY_V5);
-      veioDoV5 = !!cru;
-      veioDeAntigo = veioDeAntigo || veioDoV5;
+    /* core.js escolhe a fonte (v12, senão v11..v5, senão backup se a
+       v12 estiver corrompida); sem core, caminho manual equivalente */
+    let cru = null, veioDoV5 = false, veioDeAntigo = false;
+    const fonte = window.FernandaCore ? FernandaCore.lerSave(null) : null;
+    if (fonte) {
+      cru = fonte.cru;
+      veioDeAntigo = fonte.migrado;
+      veioDoV5 = fonte.chaveOrigem === SAVE_KEY_V5;
+      /* pré-migração guardada no backup: dá pra voltar se algo estranhar */
+      if (fonte.migrado && !fonte.doBackup) FernandaCore.guardarBackup(null, cru);
+    } else {
+      cru = localStorage.getItem(SAVE_KEY) || localStorage.getItem(SAVE_KEY_V11) ||
+        localStorage.getItem(SAVE_KEY_V10) || localStorage.getItem(SAVE_KEY_V9) ||
+        localStorage.getItem(SAVE_KEY_V8) || localStorage.getItem(SAVE_KEY_V6) ||
+        localStorage.getItem(SAVE_KEY_V5);
+      veioDeAntigo = !!cru && !localStorage.getItem(SAVE_KEY);
+      veioDoV5 = !!cru && cru === localStorage.getItem(SAVE_KEY_V5) &&
+        !localStorage.getItem(SAVE_KEY_V6);
     }
     if (!cru) return;
     const salvo = JSON.parse(cru);
@@ -995,7 +1003,7 @@ function carregar() {
     E.chapas = Math.min(E.chapas || 0, capacidadeTotal());
     if (E.evento && Date.now() > E.evento.terminaEm) E.evento = null;
     sanitizarV8();
-    if (veioDeAntigo) salvar(); /* grava já na chave v10; saves antigos intactos */
+    if (veioDeAntigo) salvar(); /* grava já na chave v12; saves antigos intactos */
   } catch (e) { E = estadoNovo(); }
 }
 function estadoVisual() {
@@ -2214,6 +2222,16 @@ const hooks = {
   },
   eventoResolvido(tipo) {
     if (E.eventoAleatorio && E.eventoAleatorio.tipo === tipo) encerrarEventoAleatorio(true);
+  },
+  /* v12: cena avisa FPS/qualidade adaptativa (Config mostra de verdade) */
+  performance(fps, rotuloQualidade) {
+    const el = $('perf-info');
+    if (el) el.textContent = 'Desempenho: ' + fps + ' FPS · qualidade ' +
+      rotuloQualidade + (E.qualidadeGrafica === 'auto' ? ' (automática)' : '');
+  },
+  /* v12: prompt contextual perto de bancada/injetora/venda/quebra etc. */
+  interacao(texto, detalhe) {
+    if (window.FernandaCore) FernandaCore.mostrarInteracao(texto || '', detalhe || '');
   }
 };
 
@@ -3369,11 +3387,53 @@ document.querySelectorAll('.mapa-pino').forEach(pino =>
     renderMapa();
   }));
 if ($('btn-abrir-mapa')) $('btn-abrir-mapa').addEventListener('click', () => abrirPainel('mapa'));
+/* v12: qualidade gráfica (automática adapta FPS; alta força o teto;
+   economia força o nível leve) — vale na cena na hora e fica salvo */
+const ROTULOS_QUALIDADE = { auto: 'automática', alta: 'alta (forçada)', economia: 'economia (leve)' };
+function atualizarBotaoQualidade() {
+  const btn = $('btn-qualidade');
+  if (btn) btn.textContent = 'Qualidade gráfica: ' +
+    (ROTULOS_QUALIDADE[E.qualidadeGrafica] || 'automática');
+}
+function aplicarQualidadeGrafica() {
+  atualizarBotaoQualidade();
+  if (window.Cena3D && Cena3D.definirQualidade) Cena3D.definirQualidade(E.qualidadeGrafica);
+}
+if ($('btn-qualidade')) $('btn-qualidade').addEventListener('click', () => {
+  const ordem = ['auto', 'alta', 'economia'];
+  E.qualidadeGrafica = ordem[(ordem.indexOf(E.qualidadeGrafica) + 1) % ordem.length];
+  aplicarQualidadeGrafica();
+  salvar();
+  toast('Qualidade gráfica: ' + ROTULOS_QUALIDADE[E.qualidadeGrafica]);
+});
+/* v12: restaurar o backup rotativo do save (o atual vira o novo backup,
+   então restaurar de novo desfaz). Confirmação em dois toques. */
+let backupArmado = false;
+if ($('btn-backup')) $('btn-backup').addEventListener('click', () => {
+  const btn = $('btn-backup');
+  if (!window.FernandaCore || !FernandaCore.lerBackup(null)) {
+    toast('Ainda não há backup: ele nasce na próxima gravação do save.');
+    return;
+  }
+  if (!backupArmado) {
+    backupArmado = true;
+    btn.textContent = 'Toque de novo pra restaurar o backup (recarrega o jogo)';
+    setTimeout(() => {
+      backupArmado = false;
+      btn.textContent = 'Restaurar backup do save';
+    }, 6000);
+    return;
+  }
+  if (FernandaCore.restaurarBackup(null)) location.reload();
+  else toast('Não consegui restaurar o backup agora.');
+});
 $('btn-reset').addEventListener('click', () => {
   if (!confirm('Recomeçar do zero? Você perde grana, construções, melhorias e prestígio — volta ao terreno vazio.')) return;
   const somLigado = E.som, ambienteLigado = E.ambiente, acess = E.acessibilidade;
+  const qualidade = E.qualidadeGrafica;
   E = estadoNovo();
   E.som = somLigado; E.ambiente = ambienteLigado; E.acessibilidade = acess;
+  E.qualidadeGrafica = qualidade;
   aplicarAcessibilidade(); atualizarBotoesSom();
   Object.keys(maquinasQuebradas).forEach(k => delete maquinasQuebradas[k]);
   atualizarAlertaQuebra();
@@ -4388,8 +4448,12 @@ function aplicarMovimento() {
   if (teclas['d'] || teclas['arrowright']) x += 1;
   if (teclas['w'] || teclas['arrowup']) z -= 1;
   if (teclas['s'] || teclas['arrowdown']) z += 1;
-  const mag = Math.sqrt(x * x + z * z);
-  if (mag > 1) { x /= mag; z /= mag; }
+  if (window.FernandaCore) {
+    const v = FernandaCore.normalizarVetor(x, z); x = v.x; z = v.z;
+  } else {
+    const mag = Math.sqrt(x * x + z * z);
+    if (mag > 1) { x /= mag; z /= mag; }
+  }
   if (window.Cena3D) Cena3D.definirMovimento(x, z);
 }
 window.addEventListener('keydown', e => {
@@ -4505,23 +4569,32 @@ setInterval(salvar, 5000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) salvar(); });
 window.addEventListener('beforeunload', salvar);
 
-/* ---------- início ---------- */
+/* ---------- início (bootstrap v12 com loading real por etapa) ---------- */
+const coreBoot = window.FernandaCore || null;
+function etapaBoot(nome) { if (coreBoot) coreBoot.progresso(nome); }
+etapaBoot('save');
+try {
 carregar();
 if (!isFinite(E.grana) || E.grana < 0) E.grana = 0;
 if (E.eventoAleatorio && Date.now() > E.eventoAleatorio.terminaEm) E.eventoAleatorio = null;
 gerarDiarias();
 if (!E.proximoEvento) agendarPedidoUrgente(150, 240);
 if (!E.proximoEventoAleatorio) E.proximoEventoAleatorio = Date.now() + (360 + Math.random() * 300) * 1000;
+etapaBoot('interface');
 montarLoja();
 mostrarTutorial();
 atualizarBotoesSom();
+atualizarBotaoQualidade();
 aplicarAcessibilidade();
 atualizarHUD();
 
+etapaBoot('cena');
 let ok3d = false;
 try { ok3d = !!(window.Cena3D && Cena3D.iniciar($('cena3d'), hooks)); }
 catch (e) { ok3d = false; }
 if (ok3d) {
+  etapaBoot('sincronizar');
+  aplicarQualidadeGrafica();
   try { sincronizarCena(); } catch (e) { /* cena segue sem sync inicial */ }
   if (E.evento && Cena3D.eventoVisual) Cena3D.eventoVisual('pedidoUrgente', true);
   if (E.eventoAleatorio && Cena3D.eventoVisual) Cena3D.eventoVisual(E.eventoAleatorio.tipo, true);
@@ -4554,13 +4627,22 @@ verificarStreak();
 posEvento();
 atualizarHUD();
 mostrarProximaRecompensa();
+if (coreBoot) coreBoot.concluirLoading(); else window.__fcPronto = true;
+} catch (erroBoot) {
+  /* nunca tela preta: loading vira aviso com recarregar; save intacto */
+  if (coreBoot) coreBoot.falharLoading('Algo travou ao abrir (' +
+    (erroBoot && erroBoot.message ? erroBoot.message : 'erro') +
+    '). Seu progresso salvo está intacto — recarregue pra tentar de novo.');
+  const fb = $('fallback');
+  if (fb) mostrarComTransicao(fb);
+}
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').then(reg => { reg.update(); }).catch(() => {});
   let recarregouSW = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (recarregouSW || sessionStorage.getItem('usina-sw-reload') === '9') return;
-    recarregouSW = true; sessionStorage.setItem('usina-sw-reload', '9');
+    if (recarregouSW || sessionStorage.getItem('usina-sw-reload') === '12') return;
+    recarregouSW = true; sessionStorage.setItem('usina-sw-reload', '12');
     location.reload();
   });
 }
