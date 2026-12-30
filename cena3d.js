@@ -1682,7 +1682,7 @@
       u.pernaD.rotation.x = suavizar(u.pernaD.rotation.x, -0.5 + Math.cos(u.fase) * 0.08, 10, dt);
       u.bracoE.rotation.x = suavizar(u.bracoE.rotation.x, -0.82, 10, dt);
       u.bracoD.rotation.x = suavizar(u.bracoD.rotation.x, -0.82, 10, dt);
-      g.rotation.x = suavizar(g.rotation.x, 0.1, 6, dt);
+      g.rotation.x = suavizar(g.rotation.x, 0, 8, dt); /* v16: mantém pés no plano do piso */
     } else if (trabalhando) { /* ferramenta: giro, martelada e apoio */
       u.pernaE.rotation.x = suavizar(u.pernaE.rotation.x, 0.24, 12, dt);
       u.pernaD.rotation.x = suavizar(u.pernaD.rotation.x, -0.3, 12, dt);
@@ -1691,7 +1691,7 @@
       u.bracoE.rotation.x = -0.72 + Math.cos(tempo * 9 + u.fase) * 0.18;
       u.bracoE.rotation.z = 0.28;
       if (u.torso) u.torso.rotation.y = Math.sin(tempo * 4.5 + u.fase) * 0.1;
-      g.rotation.x = suavizar(g.rotation.x, 0.16 + Math.sin(tempo * 9 + u.fase) * 0.025, 8, dt);
+      g.rotation.x = suavizar(g.rotation.x, 0, 8, dt); /* v16: inclinação só local, não desloca os pés */
     } else if (andando) {
       u.pernaE.rotation.x = balanco;
       u.pernaD.rotation.x = -balanco;
@@ -1700,8 +1700,7 @@
       u.bracoE.rotation.z = suavizar(u.bracoE.rotation.z, correndo ? 0.34 : 0.12, 8, dt);
       u.bracoD.rotation.z = suavizar(u.bracoD.rotation.z, correndo ? -0.34 : -0.12, 8, dt);
       if (u.torso) u.torso.rotation.y = Math.sin(u.fase) * (correndo ? 0.13 : 0.07);
-      g.rotation.x = suavizar(g.rotation.x,
-        correndo ? 0.2 : 0.06 + Math.min(velocidade || 3, 9) * 0.008, 6, dt);
+      g.rotation.x = suavizar(g.rotation.x, 0, 8, dt); /* v16: sem pitch global durante caminhada */
     } else {
       /* idle: respira, balança de leve, olha ao redor de vez em quando */
       u.pernaE.rotation.x = suavizar(u.pernaE.rotation.x, Math.sin(tempo * 0.9 + u.fase) * 0.05, 5, dt);
@@ -1711,7 +1710,7 @@
       u.bracoE.rotation.z = suavizar(u.bracoE.rotation.z, 0.1 + respiro * 0.025, 5, dt);
       u.bracoD.rotation.z = suavizar(u.bracoD.rotation.z, -0.1 - respiro * 0.025, 5, dt);
       if (u.torso) u.torso.rotation.y = Math.sin(tempo * 0.55 + u.fase) * 0.045;
-      g.rotation.x = suavizar(g.rotation.x, respiro * 0.015, 5, dt);
+      g.rotation.x = suavizar(g.rotation.x, 0, 8, dt); /* v16: idle não inclina a base */
     }
     /* gestos pontuais com easing: pegar, entregar, acenar, falar, comemorar */
     if (u.gestoTipo) {
