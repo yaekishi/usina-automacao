@@ -4,20 +4,20 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Fernanda Care — Usina de Automação</title>
-<meta name="theme-color" content="#1b0b24">
+<meta name="theme-color" content="#160722">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="image.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<style>/* CSS critico inline v8: mesmo se style.css vier velho do cache, nada fica gigante */
+<style>/* CSS critico inline v9: mesmo se style.css vier velho do cache, nada fica gigante */
 .ic{width:18px;height:18px;flex:none;display:inline-block;vertical-align:-.22em}
 svg{max-width:64px;max-height:64px}
-#menu{position:absolute;z-index:40;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 8px);width:min(98vw,620px);height:62px;display:flex;gap:3px;padding:6px;border-radius:20px;background:rgba(32,8,46,.92);border:1px solid rgba(255,92,138,.45)}
-.menu-btn{flex:1;min-width:0;border:0;border-radius:15px;background:transparent;color:#f5d0fe;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 0;font-size:9px;font-weight:800;white-space:nowrap;overflow:hidden}
+#menu{position:absolute;z-index:40;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 8px);width:min(98vw,620px);height:62px;display:flex;gap:3px;padding:6px;border-radius:20px;background:linear-gradient(180deg,rgba(74,20,96,.92),rgba(24,6,38,.94));border:1.5px solid rgba(255,92,138,.65);box-shadow:0 10px 30px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.22),0 0 22px rgba(217,70,239,.35)}
+.menu-btn{flex:1;min-width:0;border:1px solid rgba(240,171,252,.22);border-radius:15px;background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(217,70,239,.10) 55%,rgba(0,0,0,.22));box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 3px 0 rgba(88,28,135,.85),0 6px 12px rgba(0,0,0,.35);color:#f5d0fe;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 0;font-size:9px;font-weight:800;white-space:nowrap;overflow:hidden}
 .menu-btn .ic{width:23px;height:23px}
 #topo{position:absolute;top:calc(env(safe-area-inset-top,0px) + 8px);left:8px;right:8px;z-index:5;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
 #hud{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;max-width:100%}
-.hud-item{display:flex;align-items:center;gap:5px;background:rgba(43,10,54,.85);border:1px solid rgba(255,92,138,.55);border-radius:999px;padding:7px 12px;font-weight:800;font-size:14px;white-space:nowrap}
+.hud-item{display:flex;align-items:center;gap:5px;background:linear-gradient(180deg,rgba(88,28,110,.88),rgba(30,8,46,.90));border:1.5px solid rgba(255,92,138,.7);border-radius:999px;padding:7px 12px;font-weight:800;font-size:14px;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.28),0 0 16px rgba(217,70,239,.35)}
 #cena3d{position:absolute;inset:0}
 #cena3d canvas{display:block}
 @media (orientation:landscape){#menu{left:auto;transform:none;right:8px;top:50%;bottom:auto;translate:0 -50%;width:60px;height:auto;max-height:96dvh;flex-direction:column;overflow-y:auto}.menu-btn{height:47px;flex:none}}
@@ -26,7 +26,7 @@ svg{max-width:64px;max-height:64px}
 #boss-preenchimento{height:100%;width:100%;background:linear-gradient(90deg,#ff5252,#ffd54a);transition:width .35s ease}
 .avatar-fernanda{width:72px;height:72px;flex:none}
 </style>
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 <div id="jogo">
@@ -205,8 +205,8 @@ svg{max-width:64px;max-height:64px}
         <button id="btn-animacoes" class="btn">Reduzir animações: desligado</button>
         <button id="btn-daltonismo" class="btn">Modo daltonismo: desligado</button>
         <button id="btn-reset" class="btn perigo"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M9.5 7V4h5v3M6.5 7l1 13.5h9l1-13.5M10 11v6M14 11v6"/></svg> Recomeçar do zero</button>
-        <p class="mini">Progresso salvo automaticamente neste aparelho (save v8; saves da v6/v7 e da v5 migram sozinhos sem perder nada). Automações produzem mesmo com o jogo fechado (até 8h, ou 12h com prestígio, já descontando energia e salários).</p>
-        <p class="mini" id="versao">Versão v8</p>
+        <p class="mini">Progresso salvo automaticamente neste aparelho (save v9; saves da v8, da v6/v7 e da v5 migram sozinhos sem perder nada). Automações produzem mesmo com o jogo fechado (até 8h, ou 12h com prestígio, já descontando energia e salários).</p>
+        <p class="mini" id="versao">Versão v9</p>
       </div>
     </section>
   </div>
@@ -261,7 +261,7 @@ svg{max-width:64px;max-height:64px}
 <div id="toast" hidden></div>
 
 <script src="https://unpkg.com/three@0.149.0/build/three.min.js"></script>
-<script src="cena3d.js?v=8"></script>
-<script src="app.js?v=8"></script>
+<script src="cena3d.js?v=9"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

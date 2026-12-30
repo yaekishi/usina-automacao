@@ -539,3 +539,432 @@ body.daltonismo .categoria,body.daltonismo .item .icone .ic{color:#56b4e9}
   .flutuante{animation-duration:.01s}
   .menu-btn.tem-compra,.comprar.pode-comprar,#hud-evento,#recompensa-icone{animation:none}
 }
+
+/* ================= v9: remodelagem semi-realista da interface =================
+   Tycoon moderno saturado: vidro escuro rosa/roxo, brilho superior,
+   profundidade 3D nos botões e sombras ricas. Só material/cor/sombra:
+   geometria, fluxo e tamanhos seguem os de antes, nada cobre texto
+   (sem pseudo-elementos sobre conteúdo; brilho vai no background). */
+:root{
+  --v9-vidro:linear-gradient(180deg,rgba(92,30,116,.90),rgba(43,12,64,.92) 55%,rgba(24,6,38,.94));
+  --v9-vidro-forte:linear-gradient(180deg,rgba(74,20,96,.94),rgba(28,7,44,.96));
+  --v9-borda:rgba(255,92,138,.72);
+  --v9-borda-roxa:rgba(192,132,252,.55);
+  --v9-brilho:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 0 rgba(0,0,0,.35);
+  --v9-sombra:0 8px 22px rgba(0,0,0,.5),0 2px 6px rgba(0,0,0,.4);
+  --v9-halo:0 0 18px rgba(217,70,239,.38);
+  --v9-acao:linear-gradient(180deg,#f472b6,#d946ef 52%,#a21caf);
+  --v9-acao-labio:0 4px 0 #701a75,0 8px 16px rgba(0,0,0,.45);
+}
+body{background:radial-gradient(120% 90% at 50% 0%,#3b1054 0%,#1b0b24 58%,#12061c 100%)}
+
+/* ícones SVG: tamanho fixo em px, nunca esticam nem encolhem */
+.ic{width:18px;height:18px;flex:none}
+svg.ic{max-width:64px;max-height:64px}
+#hud .ic,#hud-alertas .ic{width:18px;height:18px}
+.menu-btn .ic{width:23px;height:23px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.55))}
+.item .icone .ic{width:34px;height:34px}
+.item .icone.grande .ic{width:44px;height:44px}
+
+/* HUD: vidro escuro saturado, borda rosa/roxo, sombra e halo contido */
+.hud-item{background:var(--v9-vidro);border:1.5px solid var(--v9-borda);
+  box-shadow:var(--v9-sombra),var(--v9-brilho),var(--v9-halo);
+  backdrop-filter:blur(10px) saturate(1.5);text-shadow:0 1px 3px rgba(0,0,0,.6)}
+#hud-grana{border-color:rgba(255,213,74,.8);
+  box-shadow:var(--v9-sombra),var(--v9-brilho),0 0 18px rgba(255,213,74,.35)}
+#hud-carregando{border-color:var(--v9-borda-roxa)}
+#hud-carregando.cheio{border-color:rgba(255,100,100,.85);
+  box-shadow:var(--v9-sombra),var(--v9-brilho),0 0 18px rgba(255,82,82,.5)}
+#hud-producao{border-color:rgba(105,240,174,.55)}
+.hud-chip{background:var(--v9-vidro);border:1.5px solid var(--v9-borda-roxa);
+  box-shadow:0 6px 16px rgba(0,0,0,.45),var(--v9-brilho);
+  backdrop-filter:blur(10px) saturate(1.5);text-shadow:0 1px 3px rgba(0,0,0,.6)}
+#hud-evento{border-color:rgba(255,213,74,.85)}
+#hud-contrato,#hud-meta{border-color:rgba(105,240,174,.7)}
+#hud-divida{border-color:rgba(255,100,100,.8)}
+.hud-chip.buff{border-color:var(--v9-borda);
+  box-shadow:0 6px 16px rgba(0,0,0,.45),var(--v9-brilho),0 0 16px rgba(255,92,138,.45)}
+#hud-os{border-color:rgba(253,230,138,.8)}
+#alerta-quebra{background:linear-gradient(180deg,rgba(159,18,57,.95),rgba(80,8,30,.95));
+  box-shadow:var(--v9-sombra),var(--v9-brilho),0 0 22px rgba(255,82,82,.55);
+  text-shadow:0 1px 3px rgba(0,0,0,.65)}
+#tutorial{background:var(--v9-vidro);border:1.5px solid var(--v9-borda);
+  box-shadow:var(--v9-sombra),var(--v9-brilho),var(--v9-halo);
+  backdrop-filter:blur(10px) saturate(1.5);text-shadow:0 1px 3px rgba(0,0,0,.55)}
+#boss-bar{background:linear-gradient(180deg,rgba(127,16,48,.94),rgba(64,6,26,.95));
+  box-shadow:var(--v9-sombra),var(--v9-brilho),0 0 24px rgba(255,82,82,.5)}
+#boss-trilho,#xp-trilho,.progresso{background:rgba(0,0,0,.45);
+  box-shadow:inset 0 2px 4px rgba(0,0,0,.6),inset 0 -1px 0 rgba(255,255,255,.14)}
+#boss-preenchimento,#xp-preenchimento,.progresso>div{
+  background:linear-gradient(180deg,rgba(255,255,255,.45),rgba(255,255,255,0) 45%),
+    linear-gradient(90deg,#ff5c8a,#d946ef 55%,#ffd54a);
+  box-shadow:0 0 10px rgba(255,92,138,.55)}
+.flutuante{text-shadow:0 2px 4px rgba(0,0,0,.7),0 0 18px rgba(255,180,0,.85)}
+
+/* joystick: anéis + marcas cardinais no fundo, bolinha glossy */
+#joystick-base{border:2px solid rgba(255,92,138,.75);
+  background:
+    radial-gradient(circle,transparent 58%,rgba(240,171,252,.16) 59%,transparent 61%),
+    radial-gradient(circle,transparent 34%,rgba(240,171,252,.14) 35%,transparent 37%),
+    conic-gradient(from -4deg,rgba(249,168,212,.5) 0 8deg,transparent 8deg 82deg,
+      rgba(249,168,212,.5) 82deg 98deg,transparent 98deg 172deg,
+      rgba(249,168,212,.5) 172deg 188deg,transparent 188deg 262deg,
+      rgba(249,168,212,.5) 262deg 278deg,transparent 278deg 352deg,
+      rgba(249,168,212,.5) 352deg 360deg),
+    radial-gradient(circle at 50% 38%,rgba(147,51,234,.5),rgba(43,10,54,.72) 72%);
+  box-shadow:0 10px 26px rgba(0,0,0,.55),var(--v9-brilho),0 0 20px rgba(217,70,239,.35);
+  backdrop-filter:blur(6px) saturate(1.4)}
+#joystick-bolinha{
+  background:radial-gradient(circle at 32% 26%,#fdf2f8 0%,#f9a8d4 30%,#e879f9 62%,#a21caf 100%);
+  border:2px solid rgba(255,240,246,.9);
+  box-shadow:0 8px 18px rgba(0,0,0,.55),inset 0 -6px 10px rgba(88,28,135,.55),
+    inset 0 3px 5px rgba(255,255,255,.65),0 0 22px rgba(217,70,239,.65)}
+#zoom button{border:1.5px solid rgba(103,232,249,.75);
+  background:linear-gradient(180deg,rgba(88,28,110,.9),rgba(24,6,38,.92));
+  color:#a5f3fc;text-shadow:0 0 10px rgba(0,229,255,.8);
+  box-shadow:0 4px 0 rgba(8,47,73,.9),0 8px 18px rgba(0,0,0,.5),
+    var(--v9-brilho),0 0 14px rgba(0,229,255,.3);
+  backdrop-filter:blur(8px) saturate(1.4);
+  transition:transform .1s ease,box-shadow .1s ease}
+#zoom button:active{transform:translateY(3px) scale(.96);
+  box-shadow:0 1px 0 rgba(8,47,73,.9),0 4px 10px rgba(0,0,0,.5),var(--v9-brilho)}
+
+/* menu: barra de vidro, botões com gradiente e lábio 3D */
+#menu{background:var(--v9-vidro-forte);border:1.5px solid var(--v9-borda);
+  box-shadow:0 12px 32px rgba(0,0,0,.6),var(--v9-brilho),var(--v9-halo);
+  backdrop-filter:blur(12px) saturate(1.6)}
+.menu-btn{border:1px solid rgba(240,171,252,.25);
+  background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(217,70,239,.10) 55%,rgba(0,0,0,.24));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 3px 0 rgba(88,28,135,.85),
+    0 6px 12px rgba(0,0,0,.35);
+  text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.menu-btn span{color:#f5d0fe}
+.menu-btn:active{transform:translateY(2px) scale(.97);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 1px 0 rgba(88,28,135,.85),
+    0 3px 8px rgba(0,0,0,.4)}
+.menu-btn.ativo{background:var(--v9-acao);border-color:#fbcfe8;color:#fff;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 3px 0 #701a75,
+    0 6px 16px rgba(0,0,0,.45),0 0 18px rgba(236,72,153,.65)}
+.menu-btn.ativo span{color:#fff}
+.menu-badge{background:linear-gradient(180deg,#ff8a80,#e11d48);
+  border:1.5px solid rgba(255,255,255,.85);
+  box-shadow:0 3px 8px rgba(0,0,0,.5),0 0 12px rgba(255,82,82,.6)}
+
+/* painel: folha de vidro escuro, topo translúcido, cards ricos */
+#loja{background:rgba(10,2,18,.62);backdrop-filter:blur(3px) saturate(1.2)}
+#loja-caixa{background:linear-gradient(180deg,#34104a 0%,#20082e 34%,#180722 100%);
+  border-top:2px solid #ff5c8a;
+  box-shadow:0 -14px 44px rgba(0,0,0,.65),0 0 30px rgba(217,70,239,.3)}
+#loja-topo{background:linear-gradient(180deg,rgba(74,20,96,.96),rgba(38,10,56,.94));
+  border-bottom:1.5px solid rgba(255,92,138,.45);
+  box-shadow:0 8px 20px rgba(0,0,0,.4);backdrop-filter:blur(10px) saturate(1.5)}
+#loja-topo h2{text-shadow:0 1px 4px rgba(0,0,0,.6)}
+#loja-grana{text-shadow:0 0 12px rgba(255,213,74,.55)}
+#loja-fechar,#puzzle-fechar,#dialogo-fechar{
+  background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(217,70,239,.14));
+  border:1px solid rgba(240,171,252,.4);
+  box-shadow:0 3px 0 rgba(88,28,135,.8),0 6px 12px rgba(0,0,0,.4),var(--v9-brilho)}
+.categoria{color:#fda4af;text-shadow:0 1px 4px rgba(0,0,0,.55);
+  border-bottom:1.5px solid transparent;
+  border-image:linear-gradient(90deg,rgba(255,92,138,.75),rgba(217,70,239,.35),transparent) 1;
+  padding-bottom:5px}
+.item{background:linear-gradient(180deg,rgba(255,255,255,.085),rgba(217,70,239,.06) 55%,rgba(0,0,0,.16));
+  border:1.5px solid rgba(192,132,252,.42);
+  box-shadow:0 8px 20px rgba(0,0,0,.42),var(--v9-brilho)}
+.item.destaque{border-color:#ffd54a;
+  background:linear-gradient(180deg,rgba(255,213,74,.16),rgba(255,92,138,.12) 60%,rgba(0,0,0,.14));
+  box-shadow:0 8px 22px rgba(0,0,0,.45),var(--v9-brilho),0 0 24px rgba(255,213,74,.32)}
+.item.feita{border-color:rgba(105,240,174,.65)}
+.item.evento-ativo{border-color:#ff5252;
+  box-shadow:0 8px 22px rgba(0,0,0,.45),var(--v9-brilho),0 0 22px rgba(255,82,82,.4)}
+.item .icone{background:radial-gradient(circle at 34% 28%,rgba(249,168,212,.4),rgba(147,51,234,.28) 62%,rgba(43,10,54,.55));
+  border:1.5px solid rgba(255,92,138,.55);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -6px 10px rgba(0,0,0,.35),
+    0 5px 12px rgba(0,0,0,.4)}
+.item .icone.grande{border-color:rgba(255,213,74,.65)}
+.info-linha{background:linear-gradient(180deg,rgba(88,28,110,.55),rgba(30,8,46,.6));
+  border:1.5px solid rgba(192,132,252,.45);
+  box-shadow:0 6px 16px rgba(0,0,0,.38),var(--v9-brilho)}
+#fluxo .etapa{background:linear-gradient(180deg,rgba(6,78,59,.75),rgba(24,6,38,.8));
+  border:1.5px solid rgba(105,240,174,.6);box-shadow:0 4px 10px rgba(0,0,0,.35),var(--v9-brilho)}
+.atributo,.talento,.conquista{
+  background:linear-gradient(180deg,rgba(255,255,255,.085),rgba(217,70,239,.06) 55%,rgba(0,0,0,.16));
+  border:1.5px solid rgba(192,132,252,.42);
+  box-shadow:0 8px 20px rgba(0,0,0,.42),var(--v9-brilho)}
+.conquista.tem,.talento.tem{border-color:rgba(255,213,74,.75);
+  box-shadow:0 8px 20px rgba(0,0,0,.42),var(--v9-brilho),0 0 18px rgba(255,213,74,.28)}
+
+/* botões de ação/compra: gradiente saturado com lábio 3D */
+.comprar,.btn{background:var(--v9-acao);border:1px solid rgba(251,207,232,.65);
+  box-shadow:var(--v9-acao-labio),inset 0 1px 0 rgba(255,255,255,.55);
+  text-shadow:0 1px 3px rgba(0,0,0,.5)}
+.comprar:active:not(:disabled),.btn:active{transform:translateY(3px) scale(.98);
+  box-shadow:0 1px 0 #701a75,0 4px 10px rgba(0,0,0,.45),
+    inset 0 1px 0 rgba(255,255,255,.5);filter:brightness(1.1)}
+.comprar:disabled{box-shadow:0 3px 0 rgba(60,20,70,.8),0 6px 12px rgba(0,0,0,.35)}
+.comprar.maximo{background:linear-gradient(180deg,rgba(255,213,74,.32),rgba(255,180,0,.16));
+  border-color:rgba(255,213,74,.7);box-shadow:0 3px 0 rgba(120,80,0,.75),0 6px 14px rgba(0,0,0,.4)}
+.comprar.recusar{background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.06));
+  border-color:rgba(240,171,252,.4);box-shadow:0 3px 0 rgba(60,20,70,.85),0 6px 12px rgba(0,0,0,.4)}
+.btn.perigo{background:linear-gradient(180deg,rgba(255,100,100,.32),rgba(190,18,60,.26));
+  border-color:rgba(255,140,140,.6);box-shadow:0 3px 0 rgba(110,10,35,.85),0 6px 14px rgba(0,0,0,.4)}
+
+/* popups, diálogo, toast, foto, mapa: mesmo vidro */
+#recompensa-caixa,#modal-caixa,#puzzle-caixa,#dialogo-caixa{
+  background:linear-gradient(180deg,#4a1460 0%,#2b0a3e 45%,#1c0730 100%);
+  box-shadow:0 18px 48px rgba(0,0,0,.65),var(--v9-brilho),0 0 36px rgba(217,70,239,.4)}
+#toast{background:var(--v9-vidro);border:1.5px solid rgba(255,213,74,.8);
+  box-shadow:var(--v9-sombra),var(--v9-brilho),0 0 18px rgba(255,213,74,.35);
+  backdrop-filter:blur(10px) saturate(1.5);text-shadow:0 1px 3px rgba(0,0,0,.6)}
+#foto-bar{background:var(--v9-vidro-forte);border:1.5px solid var(--v9-borda);
+  box-shadow:var(--v9-sombra),var(--v9-brilho),var(--v9-halo);
+  backdrop-filter:blur(10px) saturate(1.5)}
+#mapa-visual{border:1.5px solid rgba(255,92,138,.7);
+  box-shadow:0 12px 30px rgba(0,0,0,.55),var(--v9-brilho),0 0 22px rgba(217,70,239,.3)}
+.mapa-pino{background:var(--v9-vidro);border:1.5px solid var(--v9-borda);
+  box-shadow:0 6px 16px rgba(0,0,0,.5),var(--v9-brilho);
+  text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.mapa-pino.ativo{border-color:#ffd54a;
+  box-shadow:0 6px 16px rgba(0,0,0,.5),var(--v9-brilho),0 0 20px rgba(255,213,74,.65)}
+.mapa-fabrica{background:var(--v9-acao);border:1px solid rgba(251,207,232,.7);
+  box-shadow:0 4px 0 #701a75,0 8px 18px rgba(0,0,0,.5),0 0 18px rgba(236,72,153,.55);
+  text-shadow:0 1px 3px rgba(0,0,0,.5)}
+#fallback-caixa{background:linear-gradient(180deg,#3b0f4d,#20082e);
+  box-shadow:0 18px 48px rgba(0,0,0,.65),var(--v9-brilho),0 0 30px rgba(255,92,138,.35)}
+.avatar-fernanda{box-shadow:0 8px 20px rgba(0,0,0,.5),0 0 20px rgba(255,92,138,.45)}
+
+/* responsivo v9: mesmos pontos de quebra, material acompanha */
+@media (orientation:portrait) and (max-width:430px){
+  .menu-btn .ic{width:21px;height:21px}
+  .item .icone .ic{width:28px;height:28px}
+  .item .icone.grande .ic{width:36px;height:36px}
+}
+@media (orientation:landscape){
+  #loja-caixa{border-left:2px solid #ff5c8a;
+    box-shadow:-14px 0 44px rgba(0,0,0,.65),0 0 30px rgba(217,70,239,.3)}
+  .menu-btn .ic{width:22px;height:22px}
+}
+@media (orientation:landscape) and (max-height:430px){
+  .menu-btn .ic{width:21px;height:21px}
+}
+
+/* acessibilidade por cima do material v9 (daltonismo troca o gradiente) */
+body.daltonismo .comprar,body.daltonismo .btn,body.daltonismo .mapa-fabrica{
+  background:linear-gradient(180deg,#56b4e9,#0072b2 55%,#e69f00);
+  box-shadow:0 4px 0 #7a5200,0 8px 16px rgba(0,0,0,.45),
+    inset 0 1px 0 rgba(255,255,255,.55)}
+body.daltonismo .menu-btn.ativo{background:linear-gradient(180deg,#56b4e9,#0072b2);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 3px 0 #00507d,
+    0 6px 16px rgba(0,0,0,.45),0 0 18px rgba(86,180,233,.6)}
+body.daltonismo .progresso>div,body.daltonismo #xp-preenchimento{
+  background:linear-gradient(180deg,rgba(255,255,255,.45),rgba(255,255,255,0) 45%),
+    linear-gradient(90deg,#0072b2,#f0e442)}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01s!important;
+    animation-iteration-count:1!important;transition-duration:.01s!important}
+  .menu-btn.tem-compra,.comprar.pode-comprar,#hud-evento,#recompensa-icone{animation:none}
+}
+
+/* ================= transições suaves (sobre o v9, sem mudar layout) =================
+   Abrir/fechar/trocar seção com fade + slide + scale leve, botões com
+   hover/press, cards em cascata só na abertura/troca (classe .cascata,
+   removida pelo app.js pra não repetir no tick de 1s que reconstrói a
+   loja) e pulso reaproveitando a classe .pulso que já existia no HUD.
+   Fechar usa a classe .saindo (app.js põe hidden depois de ~190ms);
+   nada aqui cria elemento sobre texto nem muda tamanho/posição final. */
+:root{
+  --ease-suave:cubic-bezier(.22,1,.36,1);   /* saída longa e macia */
+  --ease-mola:cubic-bezier(.34,1.35,.64,1); /* pop leve, sem exagero */
+  --ease-fechar:cubic-bezier(.55,0,.8,.4);
+}
+@keyframes fundo-entra{from{opacity:0}}
+@keyframes fundo-sai{to{opacity:0}}
+@keyframes painel-entra{from{opacity:0;transform:translateY(46px) scale(.985)}}
+@keyframes painel-entra-lado{from{opacity:0;transform:translateX(46px) scale(.99)}}
+@keyframes painel-sai{to{opacity:0;transform:translateY(38px) scale(.99)}}
+@keyframes painel-sai-lado{to{opacity:0;transform:translateX(38px) scale(.995)}}
+@keyframes secao-entra{from{opacity:0;transform:translateY(7px)}}
+@keyframes titulo-entra{from{opacity:0;transform:translateX(-7px)}}
+@keyframes card-entra{from{opacity:0;transform:translateY(11px) scale(.985)}}
+@keyframes popup-entra{from{opacity:0;transform:translateY(16px) scale(.94)}}
+@keyframes dialogo-entra{from{opacity:0;transform:translateY(26px) scale(.98)}}
+@keyframes popup-sai{to{opacity:0;transform:translateY(12px) scale(.96)}}
+@keyframes fala-entra{from{opacity:0;transform:translateY(8px)}}
+@keyframes toast-entra-suave{from{opacity:0;transform:translate(-50%,14px) scale(.96)}}
+@keyframes toast-sai{to{opacity:0;transform:translate(-50%,10px) scale(.97)}}
+@keyframes foto-entra{from{opacity:0;transform:translate(-50%,16px) scale(.97)}}
+@keyframes foto-sai{to{opacity:0;transform:translate(-50%,12px) scale(.98)}}
+@keyframes chip-entra{from{opacity:0;transform:translateY(-5px) scale(.93)}}
+@keyframes chip-sai{to{opacity:0;transform:translateY(-4px) scale(.95)}}
+@keyframes sobe-leve{from{transform:translateY(-6px) scale(.97)}}
+@keyframes badge-entra{from{opacity:0;transform:scale(.4)}}
+@keyframes menu-entra{from{opacity:0;transform:translate(-50%,18px) scale(.97)}}
+@keyframes menu-entra-lado{from{opacity:0;transform:translateX(18px) scale(.97)}}
+
+/* menu: entrada da barra + botões em cascata leve na abertura do jogo */
+#menu{animation:menu-entra .45s var(--ease-suave) backwards}
+.menu-btn{animation:card-entra .38s var(--ease-suave) backwards;
+  transition:background .22s ease,color .22s ease,border-color .22s ease,
+    box-shadow .22s ease,transform .13s var(--ease-suave),filter .18s ease}
+.menu-btn:nth-child(2){animation-delay:.04s}
+.menu-btn:nth-child(3){animation-delay:.08s}
+.menu-btn:nth-child(4){animation-delay:.12s}
+.menu-btn:nth-child(5){animation-delay:.16s}
+.menu-btn:nth-child(6){animation-delay:.2s}
+.menu-btn:nth-child(7){animation-delay:.24s}
+.menu-btn .ic{transition:transform .2s var(--ease-mola)}
+.menu-btn.ativo .ic{transform:scale(1.14)}
+.menu-badge{animation:badge-entra .32s var(--ease-mola) backwards}
+.menu-badge.pulso{animation:hud-pulso .45s ease}
+
+/* HUD: chips entram com pop ao aparecer; .pulso (já existia) vale pra
+   item, chip, tutorial e badge quando o valor muda com ele visível */
+.hud-item,.hud-chip{animation:chip-entra .34s var(--ease-mola) backwards;
+  transition:border-color .25s ease,box-shadow .25s ease,color .25s ease}
+#hud-carregando{animation-delay:.05s}
+#hud-producao{animation-delay:.1s}
+.hud-item.pulso,.hud-chip.pulso,#tutorial.pulso{animation:hud-pulso .45s ease}
+#tutorial{animation:chip-entra .38s var(--ease-suave) backwards;animation-delay:.14s}
+#boss-bar{animation:chip-entra .34s var(--ease-suave) backwards}
+#alerta-quebra{animation:sobe-leve .3s var(--ease-suave) backwards,
+  pisca .7s steps(2) infinite}
+#xp-preenchimento,#boss-preenchimento{transition:width .5s var(--ease-suave)}
+
+/* painel: fundo em fade, folha sobe (retrato) ou entra da direita
+   (paisagem); trocar de seção anima a seção e o título */
+#loja,#recompensa,#puzzle,#modal,#dialogo,#fallback{
+  animation:fundo-entra .24s ease backwards}
+#loja-caixa{animation:none}
+#loja-caixa.entrar{animation:painel-entra .34s var(--ease-suave) backwards}
+.painel-secao:not([hidden]){animation:secao-entra .3s var(--ease-suave) backwards}
+#loja-titulo.entrar{animation:titulo-entra .3s var(--ease-suave) backwards}
+/* cascata leve dos cards, só com .cascata (abertura/troca de seção);
+   atraso padrão é o teto, os 12 primeiros entram um a um */
+#loja-caixa.cascata .painel-secao:not([hidden])
+  :is(.item,.categoria,.info-linha,.equipe-grupo,.conquista,.talento,.atributo){
+  animation:card-entra .36s var(--ease-suave) backwards;animation-delay:.33s}
+#loja-caixa.cascata .painel-secao:not([hidden])
+  :is(.item,.categoria,.info-linha,.equipe-grupo,.conquista,.talento,.atributo):nth-child(1){animation-delay:0s}
+#loja-caixa.cascata .painel-secao:not([hidden])
+  :is(.item,.categoria,.info-linha,.equipe-grupo,.conquista,.talento,.atributo):nth-child(2){animation-delay:.03s}
+#loja-caixa.cascata .painel-secao:not([hidden])
+  :is(.item,.categoria,.info-linha,.equipe-grupo,.conquista,.talento,.atributo):nth-child(3){animation-delay:.06s}
+#loja-caixa.cascata .painel-secao:not([hidden])
+  :is(.item,.categoria,.info-linha,.equipe-grupo,.conquista,.talento,.atributo):nth-child(4){animation-delay:.09s}
+#loja-caixa.cascata .painel-secao:not([hidden])
+  :is(.item,.categoria,.info-linha,.equipe-grupo,.conquista,.talento,.atributo):nth-child(5){animation-delay:.12s}
+#loja-caixa.cascata .painel-secao:not([hidden])
+  :is(.item,.categoria,.info-linha,.equipe-grupo,.conquista,.talento,.atributo):nth-child(6){animation-delay:.15s}
+#loja-caixa.cascata .painel-secao:not([hidden])
+  :is(.item,.categoria,.info-linha,.equipe-grupo,.conquista,.talento,.atributo):nth-child(7){animation-delay:.18s}
+#loja-caixa.cascata .painel-secao:not([hidden])
+  :is(.item,.categoria,.info-linha,.equipe-grupo,.conquista,.talento,.atributo):nth-child(8){animation-delay:.21s}
+#loja-caixa.cascata .painel-secao:not([hidden])
+  :is(.item,.categoria,.info-linha,.equipe-grupo,.conquista,.talento,.atributo):nth-child(9){animation-delay:.24s}
+#loja-caixa.cascata .painel-secao:not([hidden])
+  :is(.item,.categoria,.info-linha,.equipe-grupo,.conquista,.talento,.atributo):nth-child(10){animation-delay:.27s}
+#loja-caixa.cascata .painel-secao:not([hidden])
+  :is(.item,.categoria,.info-linha,.equipe-grupo,.conquista,.talento,.atributo):nth-child(11){animation-delay:.3s}
+#loja-caixa.cascata .painel-secao:not([hidden])
+  :is(.item,.categoria,.info-linha,.equipe-grupo,.conquista,.talento,.atributo):nth-child(12){animation-delay:.33s}
+.item,.atributo,.talento,.conquista,.info-linha{
+  transition:border-color .25s ease,box-shadow .25s ease,
+    transform .16s var(--ease-suave),opacity .25s ease}
+
+/* popups e diálogo: entrada com pop; fala nova desliza de leve.
+   A animação de entrada fica na classe .entrar (app.js reaplica a cada
+   abertura, inclusive recompensa seguinte da fila sem fechar o fundo) */
+#recompensa-caixa,#modal-caixa,#puzzle-caixa,#dialogo-caixa{animation:none}
+#recompensa-caixa.entrar,#modal-caixa.entrar,#puzzle-caixa.entrar{
+  animation:popup-entra .32s var(--ease-mola) backwards}
+#dialogo-caixa.entrar{animation:dialogo-entra .34s var(--ease-suave) backwards}
+#dialogo-corpo.entrar{animation:fala-entra .28s var(--ease-suave) backwards}
+#fallback-caixa{animation:popup-entra .34s var(--ease-suave) backwards}
+
+/* toast e barra de foto: sobem entrando, descem saindo */
+#toast{animation:none}
+#toast.entrar{animation:toast-entra-suave .32s var(--ease-mola) backwards}
+#foto-bar{animation:foto-entra .34s var(--ease-suave) backwards}
+
+/* fechamento animado (.saindo): some em ~190ms sem segurar toque */
+.saindo{pointer-events:none!important}
+#loja.saindo,#recompensa.saindo,#puzzle.saindo,#modal.saindo,#dialogo.saindo{
+  animation:fundo-sai .19s var(--ease-fechar) forwards}
+#loja.saindo #loja-caixa{animation:painel-sai .19s var(--ease-fechar) forwards}
+#recompensa.saindo #recompensa-caixa,#modal.saindo #modal-caixa,
+#puzzle.saindo #puzzle-caixa,#dialogo.saindo #dialogo-caixa{
+  animation:popup-sai .19s var(--ease-fechar) forwards}
+#toast.saindo{animation:toast-sai .19s var(--ease-fechar) forwards}
+#foto-bar.saindo{animation:foto-sai .19s var(--ease-fechar) forwards}
+#tutorial.saindo{animation:chip-sai .19s var(--ease-fechar) forwards}
+
+/* botões: transição comum de press/hover (foco visível segue o de antes) */
+.comprar,.btn,#zoom button,#loja-fechar,#puzzle-fechar,#dialogo-fechar,
+#tutorial-fechar,.fio,.simon,.valvula,.componente{
+  transition:transform .13s var(--ease-suave),box-shadow .2s ease,
+    filter .18s ease,background .2s ease,border-color .2s ease,
+    color .2s ease,opacity .2s ease}
+.valvula{transition:transform .5s var(--ease-suave),box-shadow .2s ease,
+  filter .18s ease,background .2s ease,border-color .2s ease,opacity .2s ease}
+.simon{transition:opacity .12s ease,transform .13s var(--ease-suave),
+  box-shadow .18s ease,filter .18s ease}
+
+/* hover só onde há mouse de verdade (sem grudar no toque) */
+@media (hover:hover) and (pointer:fine){
+  .menu-btn:hover{transform:translateY(-1px);filter:brightness(1.14)}
+  .comprar:hover:not(:disabled),.btn:hover{
+    transform:translateY(-1px);filter:brightness(1.09)}
+  #zoom button:hover{transform:translateY(-1px);filter:brightness(1.15)}
+  #loja-fechar:hover,#puzzle-fechar:hover,#dialogo-fechar:hover{
+    transform:rotate(90deg) scale(1.06);filter:brightness(1.2)}
+  #tutorial-fechar:hover{transform:scale(1.18);color:#fff}
+  .item:hover,.atributo:hover,.talento:hover,.conquista:hover{
+    transform:translateY(-1px);border-color:rgba(255,92,138,.65)}
+  .mapa-pino:hover{transform:translate(-50%,-50%) scale(1.06);
+    border-color:#ffd54a}
+  .fio:hover,.componente:hover,.valvula:hover,.simon:hover{
+    filter:brightness(1.16)}
+}
+
+/* press: afunda de leve (depois do hover pra vencer quando os dois valem) */
+.menu-btn:active{transform:translateY(2px) scale(.96)}
+.comprar:active:not(:disabled),.btn:active{
+  transform:translateY(3px) scale(.97);filter:brightness(1.12)}
+#zoom button:active{transform:translateY(3px) scale(.94)}
+#loja-fechar:active,#puzzle-fechar:active,#dialogo-fechar:active{
+  transform:scale(.9)}
+#tutorial-fechar:active{transform:scale(.88)}
+.fio:active,.componente:active,.simon:active{transform:scale(.94)}
+.valvula:active:not(.girada){transform:scale(.94)}
+
+/* paisagem: menu e painel entram pela lateral, resto igual */
+@media (orientation:landscape){
+  #menu{animation:menu-entra-lado .45s var(--ease-suave) backwards}
+  #loja-caixa.entrar{animation:painel-entra-lado .34s var(--ease-suave) backwards}
+  #loja.saindo #loja-caixa{animation:painel-sai-lado .19s var(--ease-fechar) forwards}
+}
+
+/* movimento reduzido: sem cascata, sem pop, sem atraso escondendo item;
+   o app.js também fecha na hora (sem esperar os 190ms) nesse caso.
+   A classe .reduzir-animacoes do Config já desliga tudo acima. */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-delay:0s!important;transition-delay:0s!important}
+  #menu,.menu-btn,.hud-item,.hud-chip,#tutorial,#boss-bar,#alerta-quebra,
+  #loja,#recompensa,#puzzle,#modal,#dialogo,#fallback,#fallback-caixa,
+  #loja-caixa.entrar,.painel-secao:not([hidden]),#loja-titulo.entrar,
+  #recompensa-caixa.entrar,#modal-caixa.entrar,#puzzle-caixa.entrar,
+  #dialogo-caixa.entrar,#dialogo-corpo.entrar,#toast.entrar,#foto-bar,
+  .menu-badge,
+  #loja-caixa.cascata .painel-secao:not([hidden])
+    :is(.item,.categoria,.info-linha,.equipe-grupo,.conquista,.talento,.atributo){
+    animation:none!important}
+  .menu-btn,.comprar,.btn,#zoom button,.item,.atributo,.talento,.conquista,
+  .info-linha,.hud-item,.hud-chip,.mapa-pino,.fio,.simon,.valvula,.componente,
+  #loja-fechar,#puzzle-fechar,#dialogo-fechar,#tutorial-fechar,.menu-btn .ic{
+    transition:none!important}
+  .menu-btn:hover,.comprar:hover,.btn:hover,#zoom button:hover,
+  .item:hover,.atributo:hover,.talento:hover,.conquista:hover,
+  #loja-fechar:hover,#puzzle-fechar:hover,#dialogo-fechar:hover,
+  #tutorial-fechar:hover{transform:none}
+  .menu-btn.ativo .ic{transform:none}
+}

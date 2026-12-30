@@ -1,4 +1,4 @@
-# Fernanda Care — Usina de Automação 3D (v8)
+# Fernanda Care — Usina de Automação 3D (v9)
 
 Jogo idle 3D do Sidney, homenagem à Fernanda: você começa num **terreno
 vazio** com uma bancada manual e constrói, obra por obra, a **Fernanda Care**
@@ -9,9 +9,10 @@ Tom respeitoso e profissional, visual rosa/roxo suave com neon.
 decisões e missões de história vêm dela); o **Sidney é o personagem
 controlável, gerente de manutenção e operações** administrando a fábrica.
 
-**Save v8** (`localStorage`, chave `usina-automacao-v8`). Migra
-automaticamente da chave v6 (`usina-automacao-v6`, usada pela v6 e pela v7)
-e da v5 (`usina-automacao-v5`) **sem perder progresso** (saves antigos ficam
+**Save v9** (`localStorage`, chave `usina-automacao-v9`). Migra
+automaticamente da chave v8 (`usina-automacao-v8`), da v6
+(`usina-automacao-v6`, usada pela v6 e pela v7) e da v5
+(`usina-automacao-v5`) **sem perder progresso** (saves antigos ficam
 intactos): grana, construções e melhorias ficam; campos novos da v8
 (equipamentos do Sidney, RPG, história, colecionáveis, acessibilidade,
 equipamentos/nomes da equipe) entram com default seguro. Reset volta ao
@@ -231,8 +232,8 @@ ficar parado).
 ## Arquivos
 `index.html`, `style.css` (rosa/roxo + neon), `app.js` (economia, loja,
 HUD, missões/recompensas, contratos, P&D, marketing, banco, eventos,
-puzzles, menus/painéis, ícones SVG, save v8 com migração da v6/v5), `cena3d.js` (mundo 3D), `manifest.webmanifest`,
-`sw.js` (network-first, cache `usina-automacao-v8`).
+puzzles, menus/painéis, ícones SVG, save v9 com migração da v8/v6/v5), `cena3d.js` (mundo 3D), `manifest.webmanifest`,
+`sw.js` (network-first, cache `usina-automacao-v9`).
 Publicar igual aos outros apps: repo público no GitHub + Pages. Falta o
 `image.png` (ícone) subir pelo Sidney, pois o conector não sobe binário.
 Se o Three.js (CDN unpkg three@0.149.0) ou o WebGL falhar, aparece uma
@@ -330,3 +331,44 @@ Save continua na chave v6 (progresso preservado).
 - Assets `?v=8`, cache `usina-automacao-v8`, CSS crítico inline mantido,
   ícones SVG de tamanho fixo e **zero emojis** (inclusive os relógios que
   restavam em toasts/fila de OS).
+
+## v9 — remodelagem visual semi-realista (interface tycoon moderna)
+- **Só visual, jogabilidade intacta**: economia, construções, OS, RPG,
+  história, contratos, puzzles e contrato com a cena 3D sem mudança.
+  A cena 3D semi-realista acompanha em `cena3d.js` (outro agente).
+- **HUD de vidro escuro saturado**: gradiente roxo profundo com brilho
+  superior (inset highlight), borda rosa/roxo mais viva, sombra externa
+  e halo neon contido; chips de alerta/meta/evento no mesmo material,
+  cada um com sua cor de borda. Texto sempre por cima do vidro, nada
+  cobre texto (sem overlays/pseudo-elementos sobre o conteúdo).
+- **Menu com profundidade**: barra de vidro escuro com borda rosa,
+  botões em gradiente com "lábio" inferior (sombra 3D), ícone SVG com
+  drop-shadow, estado ativo rosa/roxo saturado com brilho, badge de OS
+  com contorno e sombra; pressionar afunda o botão (translateY).
+- **Joystick e zoom polidos**: base com anéis concêntricos e marcas
+  cardinais em gradiente, bolinha glossy rosa/roxo com brilho e sombra;
+  botões de zoom de vidro ciano/roxo com profundidade, mesmo tamanho.
+- **Painéis e cards ricos**: folha do painel em vidro escuro com borda
+  rosa e sombra, topo fixo translúcido, categorias com linha gradiente,
+  cards com gradiente/sombra interna, tiles de ícone saturados,
+  botões de compra/ação com lábio 3D e brilho, barras de progresso
+  glossy, popups/diálogo/toast/mapa no mesmo material.
+- **Responsivo mantido**: retrato com menu no rodapé e paisagem com
+  menu lateral (compacto em paisagem baixa), safe-areas respeitadas,
+  HUD em fluxo sem sobreposição; modo daltonismo, fonte maior, reduzir
+  animações e `prefers-reduced-motion` continuam valendo por cima.
+- Assets `?v=9`, cache `usina-automacao-v9`, CSS crítico inline mantido
+  (já no material v9, mesma geometria), ícones SVG de tamanho fixo em
+  px e **zero emojis**. Save v9 migrando da v8/v6/v5 sem perder nada.
+
+### Animações v9
+
+Personagens andam/correm com balanço de braços e pernas, respiram no
+idle, acenam, gesticulam ao falar, consertam com ferramenta e fazem
+gestos de pegar/entregar/comemorar com easing. Fernanda gesticula ao
+conversar; Ravena trota em diagonal, abana o rabo e dorme respirando.
+Robôs articulados, esteiras com produtos/roletes, empilhadeira e AGV
+com rodas girando, van com suspensão/esterço, árvores e nuvens em
+movimento, obra subindo com assentamento elástico, baú abrindo a tampa
+com gemas e partículas, level-up com salto e explosão de partículas.
+Menus/painéis têm transições suaves e respeitam redução de animações.

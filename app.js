@@ -1,4 +1,4 @@
-/* Fernanda Care — Usina de Automação 3D v8: economia, loja, HUD e save.
+/* Fernanda Care — Usina de Automação 3D v9: economia, loja, HUD e save.
    Você começa num TERRENO VAZIO com uma bancada manual, montando acessórios
    de fisioterapia pélvica (biofeedback / eletroestimulação) para clínicas.
    Cada compra CONSTRÓI uma etapa da planta, nesta ordem:
@@ -9,15 +9,63 @@
    automação) com Ordens de Serviço (OS): cada quebra abre uma OS classificada
    e só o especialista da área atende; sem especialista, a OS fica aguardando
    (o jogador conserta na mão ou no puzzle da quebra grande).
-   Save v8 (usina-automacao-v8); migra da chave v6 (usada pela v6/v7) e da
-   v5 sem perder progresso. v8: menu Você (equipamentos do Sidney), evoluções
+   Save v9 (usina-automacao-v9); migra da chave v8, da v6 (usada pela
+   v6/v7) e da v5 sem perder progresso. v9: remodelagem visual
+   semi-realista da interface (vidro escuro rosa/roxo saturado estilo
+   tycoon moderno), sem mudar jogabilidade. v8: menu Você (equipamentos do Sidney), evoluções
    por funcionário, RPG (nível/atributos/talentos/raridades), história,
    chefes de evento, fases após a Planta Fernanda Care, áudio refeito e
    polimento de interface. */
 'use strict';
 
 const $ = id => document.getElementById(id);
-const SAVE_KEY = 'usina-automacao-v8';
+
+/* ---------- transições de interface (só visual, sem tocar no jogo) ----------
+   Abrir tira a classe 'saindo' na hora; fechar anima ~190ms e só então
+   põe hidden. Se reabrir no meio do fechamento, o timeout vê que
+   'saindo' já saiu e não esconde (não trava). Com movimento reduzido
+   (sistema ou Config > reduzir animações), fecha na hora, como antes. */
+function movimentoReduzido() {
+  return document.body.classList.contains('reduzir-animacoes') ||
+    !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+function mostrarComTransicao(el) {
+  if (!el) return false;
+  const estavaOculto = el.hidden || el.classList.contains('saindo');
+  el.classList.remove('saindo');
+  el.hidden = false;
+  return estavaOculto;
+}
+function esconderComTransicao(el, ms) {
+  if (!el || el.hidden) return;
+  if (movimentoReduzido()) { el.classList.remove('saindo'); el.hidden = true; return; }
+  el.classList.add('saindo');
+  setTimeout(() => {
+    if (el.classList.contains('saindo')) { el.hidden = true; el.classList.remove('saindo'); }
+  }, ms || 190);
+}
+/* reaplica a animação de entrada (.entrar no CSS) mesmo se o elemento
+   nunca chegou a ficar hidden (ex.: próxima recompensa da fila) */
+function animarEntrada(el) {
+  if (!el) return;
+  el.classList.remove('entrar'); void el.offsetWidth; el.classList.add('entrar');
+}
+/* pulso curto reaproveitando a classe 'pulso' que já existia no HUD */
+function pulsar(el) {
+  if (!el || movimentoReduzido()) return;
+  el.classList.remove('pulso'); void el.offsetWidth; el.classList.add('pulso');
+}
+/* pulsa só se a chave mudou com o elemento já visível: aparecer tem a
+   animação de entrada do CSS, e o tick de 1s não fica pulsando à toa
+   (a chave ignora contagem regressiva, só o que importa mudou) */
+function pulsarSeMudou(el, chave) {
+  if (!el) return;
+  const antes = el.dataset.chaveTransicao;
+  el.dataset.chaveTransicao = chave;
+  if (antes !== undefined && antes !== chave && !el.hidden) pulsar(el);
+}
+const SAVE_KEY = 'usina-automacao-v9';
+const SAVE_KEY_V8 = 'usina-automacao-v8'; /* só leitura, pra migrar */
 const SAVE_KEY_V6 = 'usina-automacao-v6'; /* v6 e v7 usavam esta chave; só leitura */
 const SAVE_KEY_V5 = 'usina-automacao-v5'; /* só leitura, pra migrar */
 
@@ -804,7 +852,7 @@ function tempoTxt(seg) {
   return h ? h + 'h ' + m + 'min' : m + 'min';
 }
 
-/* ---------- save v8 (migra da chave v6 da v6/v7 e da v5) ---------- */
+/* ---------- save v9 (migra da chave v8, da v6 da v6/v7 e da v5) ---------- */
 function salvar() {
   E.ultimo = Date.now();
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(E)); } catch (e) { /* segue o jogo */ }
@@ -876,7 +924,11 @@ function carregar() {
   try {
     let cru = localStorage.getItem(SAVE_KEY);
     let veioDoV5 = false, veioDeAntigo = false;
-    if (!cru) { /* sem save v8: tenta a chave v6 (v6/v7), depois a v5 */
+    if (!cru) { /* sem save v9: tenta a chave v8, depois a v6 (v6/v7) */
+      cru = localStorage.getItem(SAVE_KEY_V8);
+      veioDeAntigo = !!cru;
+    }
+    if (!cru) {
       cru = localStorage.getItem(SAVE_KEY_V6);
       veioDeAntigo = !!cru;
     }
@@ -934,7 +986,7 @@ function carregar() {
     E.chapas = Math.min(E.chapas || 0, capacidadeTotal());
     if (E.evento && Date.now() > E.evento.terminaEm) E.evento = null;
     sanitizarV8();
-    if (veioDeAntigo) salvar(); /* grava já na chave v8; saves antigos intactos */
+    if (veioDeAntigo) salvar(); /* grava já na chave v9; saves antigos intactos */
   } catch (e) { E = estadoNovo(); }
 }
 function estadoVisual() {
@@ -1196,6 +1248,7 @@ function atualizarHUD() {
   hudCarregando.innerHTML = iconeSVG('componente') + ' ' + E.chapas + '/' + cap +
     ' · ' + iconeSVG('engrenagem') + ' ' + E.carregando + '/' + cap;
   hudCarregando.classList.toggle('cheio', E.carregando >= cap);
+  pulsarSeMudou(hudCarregando, E.carregando >= cap ? 'cheio' : 'livre');
   const quebradas = Object.keys(maquinasQuebradas).length;
   $('hud-producao').innerHTML = iconeSVG('fabrica') + ' ' + (quebradas
     ? 'Parada (' + quebradas + ' quebra' + (quebradas > 1 ? 's' : '') + ')'
@@ -1219,13 +1272,18 @@ function atualizarHUD() {
   const hudContrato = $('hud-contrato');
   if (E.contratoAtivo) {
     const restaMin = Math.max(0, Math.ceil((E.contratoAtivo.prazoAte - Date.now()) / 60000));
+    pulsarSeMudou(hudContrato, E.contratoAtivo.clienteNome + ':' +
+      E.contratoAtivo.entregues + '/' + E.contratoAtivo.volume);
     hudContrato.hidden = false;
     hudContrato.innerHTML = iconeSVG('contrato') + ' ' + E.contratoAtivo.clienteNome + ': ' +
       E.contratoAtivo.entregues + '/' + E.contratoAtivo.volume + ' · ' + restaMin + 'min';
   } else hudContrato.hidden = true;
   const hudDivida = $('hud-divida');
-  hudDivida.hidden = E.divida <= 0;
-  if (E.divida > 0) hudDivida.innerHTML = iconeSVG('banco') + ' Dívida ' + granaTxt(E.divida);
+  if (E.divida > 0) {
+    pulsarSeMudou(hudDivida, String(Math.ceil(E.divida)));
+    hudDivida.hidden = false;
+    hudDivida.innerHTML = iconeSVG('banco') + ' Dívida ' + granaTxt(E.divida);
+  } else hudDivida.hidden = true;
   atualizarHudOS();
   atualizarBuffHUD();
   const xpNecessario = xpParaNivel(E.nivelEmpresa);
@@ -1258,6 +1316,7 @@ function atualizarMetaHUD() {
   const el = $('hud-meta');
   if (!el) return;
   const meta = proximaMeta();
+  pulsarSeMudou(el, meta.texto);
   el.innerHTML = iconeSVG('alvo') + ' Meta: ' + meta.texto +
     (meta.falta > 0 ? ' · faltam ' + granaTxt(meta.falta) : ' · pronta!');
 }
@@ -1265,6 +1324,8 @@ function atualizarBuffHUD() {
   const agora = Date.now(), partes = [];
   if (agora < E.buffRavenaAte) partes.push(iconeSVG('pata') + ' Ravena +' + Math.round(((E.buffRavenaMult || 1.5) - 1) * 100) + '% (' + Math.ceil((E.buffRavenaAte - agora) / 1000) + 's)');
   if (agora < E.buffRoletaAte) partes.push(iconeSVG('roleta') + ' Sorte x2 (' + Math.ceil((E.buffRoletaAte - agora) / 1000) + 's)');
+  if (partes.length) pulsarSeMudou($('hud-buff'),
+    (agora < E.buffRavenaAte ? 'ravena' : '') + (agora < E.buffRoletaAte ? 'roleta' : ''));
   $('hud-buff').hidden = !partes.length;
   $('hud-buff').innerHTML = partes.join(' · ');
 }
@@ -1274,17 +1335,19 @@ function atualizarHudOS() {
   const abertas = E.ordensServico || [];
   const badge = $('badge-os');
   if (badge) {
+    if (abertas.length) pulsarSeMudou(badge, String(abertas.length));
     badge.hidden = !abertas.length;
     badge.textContent = abertas.length;
   }
   const el = $('hud-os');
   if (!el) return;
-  el.hidden = !abertas.length;
-  if (!abertas.length) return;
+  if (!abertas.length) { el.hidden = true; return; }
+  const semEspecialista = abertas.some(os => osSemEspecialista(os));
+  pulsarSeMudou(el, abertas.length + (semEspecialista ? '!' : ''));
+  el.hidden = false;
   const conta = tipo => abertas.filter(os => os.tipo === tipo).length;
   el.innerHTML = iconeSVG('os') + ' OS ' + ORDEM_ESPECIALIDADES
     .map(tipo => iconeSVG(especialidadeInfo(tipo).icone) + conta(tipo)).join(' · ');
-  const semEspecialista = abertas.some(os => osSemEspecialista(os));
   el.classList.toggle('sem-especialista', semEspecialista);
   el.title = semEspecialista
     ? 'OS aguardando: falta contratar o especialista da área (menu Upgrades)'
@@ -1321,16 +1384,18 @@ let toastTimer = null;
 function toast(texto) {
   const el = $('toast');
   el.textContent = texto;
-  el.hidden = false;
+  mostrarComTransicao(el);
+  animarEntrada(el); /* mensagem nova anima mesmo com o toast já na tela */
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.hidden = true; }, 3400);
+  toastTimer = setTimeout(() => esconderComTransicao(el), 3400);
 }
 function modal(titulo, texto) {
   $('modal-titulo').textContent = titulo;
   $('modal-texto').textContent = texto;
-  $('modal').hidden = false;
+  mostrarComTransicao($('modal'));
+  animarEntrada($('modal-caixa'));
 }
-$('modal-ok').addEventListener('click', () => { $('modal').hidden = true; });
+$('modal-ok').addEventListener('click', () => esconderComTransicao($('modal')));
 
 /* ---------- XP / nível da empresa ---------- */
 function xpParaNivel(n) { return Math.round(100 * Math.pow(n, 1.6)); }
@@ -1355,7 +1420,8 @@ function enfileirarRecompensa(r) {
 }
 function mostrarProximaRecompensa() {
   if (recompensaAberta || !E.recompensasPendentes.length) return;
-  if (!$('puzzle').hidden) return; /* espera o minigame acabar */
+  /* espera o minigame acabar (mas não a animação de saída dele) */
+  if (!$('puzzle').hidden && !$('puzzle').classList.contains('saindo')) return;
   recompensaAberta = true;
   const r = E.recompensasPendentes[0];
   $('recompensa-icone').innerHTML = iconeSVG(r.icone || 'presente');
@@ -1363,7 +1429,8 @@ function mostrarProximaRecompensa() {
   $('recompensa-texto').textContent = r.texto || '';
   const btn = $('recompensa-coletar');
   const valorEl = $('recompensa-valor');
-  $('recompensa').hidden = false;
+  mostrarComTransicao($('recompensa'));
+  animarEntrada($('recompensa-caixa'));
   const textoValor = () => {
     const partes = [];
     if (r.grana) partes.push(iconeSVG('moeda') + ' ' + granaTxt(r.grana));
@@ -1397,7 +1464,7 @@ function mostrarProximaRecompensa() {
 $('recompensa-coletar').addEventListener('click', () => {
   const r = E.recompensasPendentes.shift();
   recompensaAberta = false;
-  $('recompensa').hidden = true;
+  esconderComTransicao($('recompensa'));
   if (r) {
     if (r.grana) { E.grana += r.grana; E.totalGanho += r.grana; E.totalGanhoCiclo += r.grana; }
     if (r.pecas) {
@@ -1657,6 +1724,9 @@ function atualizarEventoHUD() {
     const resta = Math.max(0, Math.ceil((E.eventoAleatorio.terminaEm - Date.now()) / 1000));
     partes.push(iconeSVG(def.icone) + ' ' + def.nome + ' · ' + resta + 's');
   }
+  if (partes.length) pulsarSeMudou(el,
+    (E.evento ? E.evento.entregues + '/' + E.evento.alvo : '') + '|' +
+    (E.eventoAleatorio ? E.eventoAleatorio.tipo : ''));
   el.hidden = !partes.length;
   el.innerHTML = partes.join('  ·  ');
 }
@@ -1780,8 +1850,10 @@ function avancarTutorial(etapa) {
 }
 function mostrarTutorial() {
   const texto = TUTORIAL[Math.min(E.tutorial, TUTORIAL.length - 1)];
-  $('tutorial').hidden = !texto;
-  if (texto) $('tutorial-texto').textContent = texto;
+  if (!texto) { esconderComTransicao($('tutorial')); return; }
+  pulsarSeMudou($('tutorial'), texto);
+  mostrarComTransicao($('tutorial'));
+  $('tutorial-texto').textContent = texto;
 }
 $('tutorial-fechar').addEventListener('click', () => avancarTutorial(TUTORIAL.length - 1));
 
@@ -2416,8 +2488,7 @@ function comprarMelhoria(m) {
 /* ---------- compras v8 ---------- */
 function feedbackCompra(textoFlutuante) {
   flutuante(textoFlutuante, true);
-  const hud = $('hud-grana');
-  if (hud) { hud.classList.remove('pulso'); void hud.offsetWidth; hud.classList.add('pulso'); }
+  pulsar($('hud-grana'));
 }
 function comprarEquipJogador(id) {
   const def = JOGADOR_EQUIP_POR_ID[id];
@@ -2643,8 +2714,9 @@ function verificarBossTick() {
 function atualizarBossHUD() {
   const el = $('boss-bar');
   if (!el) return;
-  el.hidden = !E.boss;
-  if (!E.boss) return;
+  if (!E.boss) { el.hidden = true; return; }
+  pulsarSeMudou(el, E.boss.tipo + ':' + E.boss.fase);
+  el.hidden = false;
   const resta = Math.max(0, Math.ceil((E.boss.terminaEm - Date.now()) / 1000));
   $('boss-nome').innerHTML = iconeSVG(BOSSES[E.boss.tipo].icone) + ' ' +
     BOSSES[E.boss.tipo].nome + ' · fase ' + E.boss.fase + '/3 · ' +
@@ -2756,7 +2828,8 @@ function abrirDialogo(capitulo) {
   if (!cap) return;
   dialogoAtual = { capitulo, fala: 0 };
   mostrarFalaDialogo();
-  $('dialogo').hidden = false;
+  mostrarComTransicao($('dialogo'));
+  animarEntrada($('dialogo-caixa'));
   tocarSom('clique');
 }
 function mostrarFalaDialogo() {
@@ -2772,6 +2845,7 @@ function mostrarFalaDialogo() {
     dialogoAtual.fala >= cap.falas.length - 1 ? 'Entendido' : 'Continuar';
   $('dialogo-progresso').textContent =
     (dialogoAtual.fala + 1) + '/' + cap.falas.length;
+  animarEntrada($('dialogo-corpo')); /* fala nova desliza de leve */
 }
 function avancarDialogo() {
   if (!dialogoAtual) return;
@@ -2784,7 +2858,7 @@ function avancarDialogo() {
 }
 function fecharDialogo() {
   dialogoAtual = null;
-  $('dialogo').hidden = true;
+  esconderComTransicao($('dialogo'));
 }
 function concluirCapituloHistoria() {
   const cap = HISTORIA[E.historia.capitulo];
@@ -3152,6 +3226,7 @@ const SECOES_PAINEL = {
   missoes: ['alvo', 'Missões e história'], config: ['engrenagem', 'Config e estatísticas']
 };
 let painelAtual = null;
+let painelCascataTimer = null;
 function abrirPainel(secao) {
   if (!SECOES_PAINEL[secao]) secao = 'construir';
   painelAtual = secao;
@@ -3162,14 +3237,24 @@ function abrirPainel(secao) {
     btn.classList.toggle('ativo', btn.dataset.secao === secao);
   });
   $('loja-titulo').innerHTML = iconeSVG(SECOES_PAINEL[secao][0]) + ' ' + SECOES_PAINEL[secao][1];
-  $('loja').hidden = false;
+  animarEntrada($('loja-titulo'));
+  const abrindo = mostrarComTransicao($('loja'));
+  if (abrindo) animarEntrada($('loja-caixa')); /* trocar de seção não desliza a folha de novo */
+  /* cascata dos cards só agora: o tick de 1s reconstrói a loja e, sem
+     tirar a classe, os itens piscariam animando a cada segundo */
+  $('loja-caixa').classList.add('cascata');
+  clearTimeout(painelCascataTimer);
+  painelCascataTimer = setTimeout(() => $('loja-caixa').classList.remove('cascata'), 700);
   atualizarLoja();
   atualizarHUD();
   $('loja-caixa').scrollTop = 0;
 }
-function fecharPainel() {
+function fecharPainel(instantaneo) {
   painelAtual = null;
-  $('loja').hidden = true;
+  clearTimeout(painelCascataTimer);
+  $('loja-caixa').classList.remove('cascata');
+  if (instantaneo) { $('loja').classList.remove('saindo'); $('loja').hidden = true; }
+  else esconderComTransicao($('loja'));
   document.querySelectorAll('.menu-btn').forEach(btn => btn.classList.remove('ativo'));
 }
 document.querySelectorAll('.menu-btn').forEach(btn => {
@@ -3233,13 +3318,13 @@ if ($('btn-daltonismo')) $('btn-daltonismo').addEventListener('click', () => {
 });
 /* modo foto: esconde HUD/menus; capturar tenta baixar o canvas da cena */
 function entrarModoFoto() {
-  fecharPainel();
+  fecharPainel(true); /* sem animação de saída: a foto sai limpa */
   document.body.classList.add('modo-foto');
-  $('foto-bar').hidden = false;
+  mostrarComTransicao($('foto-bar'));
 }
 function sairModoFoto() {
   document.body.classList.remove('modo-foto');
-  $('foto-bar').hidden = true;
+  esconderComTransicao($('foto-bar'));
 }
 function capturarFoto() {
   try {
@@ -3322,7 +3407,8 @@ function abrirPuzzle(idNome, os) {
     btnEspecialista.innerHTML = iconeSVG(esp.icone) + ' Deixar pro ' + esp.nome.toLowerCase() +
       (os.responsavelIndice == null ? ' (entra na fila)' : '');
   }
-  $('puzzle').hidden = false;
+  mostrarComTransicao($('puzzle'));
+  animarEntrada($('puzzle-caixa'));
   atualizarErrosPuzzle();
   puzzleAtual.timer = setInterval(() => {
     const resta = Math.ceil((puzzleAtual.terminaEm - Date.now()) / 1000);
@@ -3354,8 +3440,8 @@ function fecharPuzzle(resolvido, mensagem) {
   clearInterval(puzzleAtual.timer);
   const nome = puzzleAtual.nome;
   puzzleAtual = null;
-  $('puzzle').hidden = true;
-  $('puzzle-area').innerHTML = '';
+  esconderComTransicao($('puzzle'));
+  setTimeout(() => { if (!puzzleAtual) $('puzzle-area').innerHTML = ''; }, 200);
   if (resolvido) puzzleResolvidoMaquina = nome;
   /* a cena conserta a máquina e chama maquinaConsertada, que fecha a OS
      como 'puzzle' (ver puzzleResolvidoMaquina) */
@@ -4432,7 +4518,7 @@ if (ok3d) {
   if (E.eventoAleatorio && Cena3D.eventoVisual) Cena3D.eventoVisual(E.eventoAleatorio.tipo, true);
   aplicarMovimento();
 } else {
-  $('fallback').hidden = false;
+  mostrarComTransicao($('fallback'));
   $('joystick').style.display = 'none';
 }
 
@@ -4464,8 +4550,8 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').then(reg => { reg.update(); }).catch(() => {});
   let recarregouSW = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (recarregouSW || sessionStorage.getItem('usina-sw-reload') === '8') return;
-    recarregouSW = true; sessionStorage.setItem('usina-sw-reload', '8');
+    if (recarregouSW || sessionStorage.getItem('usina-sw-reload') === '9') return;
+    recarregouSW = true; sessionStorage.setItem('usina-sw-reload', '9');
     location.reload();
   });
 }
