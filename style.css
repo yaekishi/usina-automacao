@@ -1128,3 +1128,30 @@ body.reduzir-animacoes #loading-flor,body.reduzir-animacoes #interacao-icone{ani
   #zoom{right:calc(var(--sar) + 64px)!important;bottom:8px!important}
   #zoom button{width:36px!important;height:36px!important}
 }
+
+
+/* v15 — touch UX: prevent accidental text selection while interacting with the game.
+   Editable fields remain selectable; game canvas and controls use touch-first behavior. */
+#game, #game canvas, #hud, #hud *, .menu, .menu *, .joystick, .joystick *,
+button, .btn, .panel, .panel-header, .toast, .floating-label {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+input, textarea, [contenteditable="true"], .allow-select {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+/* Keep the landscape menu fully inside the usable viewport, including iPhone safe areas. */
+@media (orientation: landscape) {
+  .menu-lateral, #menu-lateral, .hud-menu-lateral {
+    max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    box-sizing: border-box;
+    padding-top: max(6px, env(safe-area-inset-top));
+    padding-bottom: max(6px, env(safe-area-inset-bottom));
+  }
+}

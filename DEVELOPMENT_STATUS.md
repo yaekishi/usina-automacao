@@ -164,3 +164,11 @@ continua na chave `usina-automacao-v12`, migração preservada).
    triângulos na fábrica atual.
 4. Se algo ficar escuro/lavado, rollback é voltar luzes/emissivos
    aos valores da tabela "antes" (mudança isolada em cena3d.js).
+
+
+## v15 patch preparado pelo ChatGPT (aguardando integração/teste)
+- CSS touch UX: bloqueia seleção acidental e callout nos controles, preserva campos editáveis.
+- Landscape menu: limite de altura com safe-area e overflow vertical para evitar corte.
+- Clima: reduz blend de chuva sobre céu/fundo (0.72→0.24 e 0.60→0.20) para maior consistência cromática.
+- Cache/versionamento atualizado para v15. Não altera gameplay/economia/save.
+- Não foi executado em Safari/iPhone; validar visualmente antes de considerar concluído.

@@ -6095,14 +6095,14 @@
     if (alturaSol > -0.18 && alturaSol < 0.28 && !semEnergia()) {
       corCeu.lerp(COR_ENTARDECER, 0.55 * (1 - Math.abs(alturaSol - 0.05) / 0.24));
     }
-    corCeu.lerp(COR_CHUVA, intensidadeChuva * 0.72);
+    corCeu.lerp(COR_CHUVA, intensidadeChuva * 0.24);
     ceuDomo.material.color.copy(corCeu);
     /* fundo/fog: azul claro de dia -> azul-marinho rico a noite */
     var corFundo = new THREE.Color(0x101c4f).lerp(new THREE.Color(0xaee3ff), luzDia);
     if (alturaSol > -0.18 && alturaSol < 0.28 && !semEnergia()) {
       corFundo.lerp(COR_ENTARDECER, 0.45 * (1 - Math.abs(alturaSol - 0.05) / 0.24));
     }
-    corFundo.lerp(COR_CHUVA, intensidadeChuva * 0.6);
+    corFundo.lerp(COR_CHUVA, intensidadeChuva * 0.20);
     scene.background = corFundo;
     if (scene.fog) scene.fog.color.copy(corFundo);
     noiteAtual = noite;
@@ -6161,7 +6161,7 @@
     /* lanterna do capacete do jogador acende no escuro */
     if (jogador && jogador.userData.equip && jogador.userData.equip.lanterna.visible) {
       var equipLuz = jogador.userData.equip;
-      var forcaLanterna = Math.max(noite, intensidadeChuva * 0.6);
+      var forcaLanterna = Math.max(noite, intensidadeChuva * 0.20);
       equipLuz.lenteMat.emissiveIntensity = 0.25 + forcaLanterna * 1.9; /* Fase A: teto ~2.15 (era 3.45) */
       equipLuz.feixeMat.opacity = forcaLanterna * 0.16;
       if (equipLuz.luzLanterna) {
